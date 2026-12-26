@@ -525,6 +525,17 @@ def check_file(path, data, schema, problems):
                               f'(known: {", ".join(s for s in schema if s)})')
         else:
             check_table(f'{rel} [{section}]', value, schema[section], problems)
+    platform = data.get('platform')
+    if isinstance(platform, dict):
+        v2 = any(key in platform for key in ('gic_cpu', 'gic_hyp', 'gic_vcpu'))
+        if v2:
+            missing = [key for key in ('gic_cpu', 'gic_hyp', 'gic_vcpu') if key not in platform]
+            if missing:
+                problems.add(f'{rel} [platform]', 'GICv2 needs all interface regions: ' + ', '.join(missing))
+            if 'gic_redist' in platform:
+                problems.add(f'{rel} [platform]', 'GICv2 interface regions and GICv3 redistributors are mutually exclusive')
+        elif 'gic_redist' not in platform:
+            problems.add(f'{rel} [platform]', 'GICv3 needs gic_redist, or describe all three GICv2 interface regions')
 
 
 def supply_of(text):
