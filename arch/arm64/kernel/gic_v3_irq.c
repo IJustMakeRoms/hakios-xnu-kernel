@@ -12,14 +12,14 @@
  *     interrupts carry the kernel's signals between them: cpu_signal() and
  *     the order to stop when the system goes back to the boot loader
  *   - a shared peripheral interrupt (SPI, numbers 32 to 1019) is a driver's once it
- *     is attached (gic_v3_spi_attach()): configured, routed to the processor that
+ *     is attached (gic_spi_attach()): configured, routed to the processor that
  *     attaches it, enabled, and its handler called in interrupt context for each
  *     one that arrives, before it is ended
  *   - any other interrupt that fires is masked (an LPI cannot be, here) and
  *     counted, until a real driver registers a handler for it
  *
  * Every processor has its own CPU interface, redistributor frame and timer,
- * and sets them up for itself (gic_v3_irq_cpu_init(), from PE_init_cpu()).
+ * and sets them up for itself (gic_irq_cpu_init(), from PE_init_cpu()).
  *
  * Registers come from the device tree node /arm-io/gic:
  *   reg = <distributor offset, size, redistributor offset, size>
@@ -91,8 +91,8 @@ static uint32_t gic_espi_most;          /* ... and the last extended SPI; 0: it 
 static vm_size_t   gicr_size;
 static vm_offset_t gicr_cpu_base[MAX_CPUS]; /* each processor's redistributor frame */
 /*
- * Its CPU interface and its redistributor's part set up (gic_v3_irq_cpu_init()), and not shut down since: a processor
- * switched off for the system's sleep (gic_v3_irq_cpu_shutdown()) and started again on waking is set up again -- it
+ * Its CPU interface and its redistributor's part set up (gic_irq_cpu_init()), and not shut down since: a processor
+ * switched off for the system's sleep (gic_irq_cpu_shutdown()) and started again on waking is set up again -- it
  * was not, and with its interrupts all disabled it waited for ever for its first signal (processor_cpu_reinit()).
  */
 static bool gic_cpu_up[MAX_CPUS];
@@ -124,18 +124,18 @@ struct gic_spi {
 static struct gic_spi gic_spi[GIC_SPI_MOST];
 static decl_simple_lock_data(, gic_spi_lock);
 
-void gic_v3_irq_cpu_init(void);
-void gic_v3_irq_quiesce(void);
-kern_return_t gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context);
-void gic_v3_spi_mask(uint32_t intid);
-void gic_v3_spi_unmask(uint32_t intid);
-void gic_v3_spi_detach(uint32_t intid);
-uint64_t gic_v3_spi_count(uint32_t intid);
-void gic_v3_irq_cpu_shutdown(void);
-void gic_v3_irq_sleep_enter(void);
-void gic_v3_irq_sleep_exit(void);
-void gic_v3_irq_signal(uint32_t phys_id);
-void gic_v3_irq_signal_stop(uint32_t phys_id);
+void gic_irq_cpu_init(void);
+void gic_irq_quiesce(void);
+kern_return_t gic_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context);
+void gic_spi_mask(uint32_t intid);
+void gic_spi_unmask(uint32_t intid);
+void gic_spi_detach(uint32_t intid);
+uint64_t gic_spi_count(uint32_t intid);
+void gic_irq_cpu_shutdown(void);
+void gic_irq_sleep_enter(void);
+void gic_irq_sleep_exit(void);
+void gic_irq_signal(uint32_t phys_id);
+void gic_irq_signal_stop(uint32_t phys_id);
 
 /* Generic CPU-interface operations used by controller-independent power code. */
 uint64_t gic_irq_acknowledge(void);
@@ -206,13 +206,13 @@ gic_send_sgi(uint32_t phys_id, uint32_t sgi)
 
 /* The platform's half of cpu_signal(): interrupt that processor (GenericARMCPU::signalCPU()). */
 void
-gic_v3_irq_signal(uint32_t phys_id)
+gic_irq_signal(uint32_t phys_id)
 {
 	gic_send_sgi(phys_id, GIC_SGI_SIGNAL);
 }
 
 void
-gic_v3_irq_signal_stop(uint32_t phys_id)
+gic_irq_signal_stop(uint32_t phys_id)
 {
 	gic_send_sgi(phys_id, GIC_SGI_STOP);
 }
@@ -226,7 +226,7 @@ gic_spi_handle(uint32_t intid)
 
 		if (os_atomic_load(&spi->intid, acquire) == intid) {
 			/*
-			 * (sequentially consistent, as gic_v3_spi_detach()'s two: each side writes one word and then
+			 * (sequentially consistent, as gic_spi_detach()'s two: each side writes one word and then
 			 * reads the other's, and with acquire and release alone both reads may come before the other
 			 * side's write -- the handler called after detach has returned)
 			 */
@@ -251,7 +251,7 @@ gic_distributor_settle(void)
 }
 
 void
-gic_v3_spi_mask(uint32_t intid)
+gic_spi_mask(uint32_t intid)
 {
 	if (gicd_base != 0 && intid >= GIC_INTID_SPI_MIN && intid < GIC_INTID_SPURIOUS_MIN) {
 		gic_write32(gicd_base + GICD_ICENABLER(intid / 32), 1u << (intid % 32));
@@ -260,7 +260,7 @@ gic_v3_spi_mask(uint32_t intid)
 }
 
 void
-gic_v3_spi_unmask(uint32_t intid)
+gic_spi_unmask(uint32_t intid)
 {
 	if (gicd_base != 0 && intid >= GIC_INTID_SPI_MIN && intid < GIC_INTID_SPURIOUS_MIN) {
 		gic_write32(gicd_base + GICD_ISENABLER(intid / 32), 1u << (intid % 32));
@@ -271,10 +271,10 @@ gic_v3_spi_unmask(uint32_t intid)
  * A driver takes an SPI: edge- or level-triggered, Group 1, the default priority, routed to the
  * processor this runs on, and enabled. The handler runs in interrupt context, with interrupts off,
  * before the interrupt is ended; for a level-triggered one it has to quiet the source or mask the
- * interrupt (gic_v3_spi_mask()). Thread context.
+ * interrupt (gic_spi_mask()). Thread context.
  */
 kern_return_t
-gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context)
+gic_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint32_t intid), void *context)
 {
 	uint64_t mpidr = __builtin_arm_rsr64("MPIDR_EL1");
 	struct gic_spi *slot = NULL;
@@ -307,7 +307,7 @@ gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint
 	 * (the group, its mode and the trigger are bits in words that 32, or 16, interrupts share: read, changed and written
 	 * back under the lock, so that two drivers attaching at once on two processors do not undo each other's)
 	 */
-	gic_v3_spi_mask(intid);
+	gic_spi_mask(intid);
 	gic_write32(gicd_base + GICD_ICPENDR(intid / 32), 1u << (intid % 32));
 	gic_write32(gicd_base + GICD_ICACTIVER(intid / 32), 1u << (intid % 32));
 	gic_write32(gicd_base + GICD_IGROUPR(intid / 32), gic_read32(gicd_base + GICD_IGROUPR(intid / 32)) | 1u << (intid % 32));
@@ -319,15 +319,15 @@ gic_v3_spi_attach(uint32_t intid, bool edge, void (*handler)(void *context, uint
 	*(volatile uint64_t *)(gicd_base + GICD_IROUTER(intid)) = (mpidr & 0xff00000000ull) | (mpidr & 0xffffff);
 	simple_unlock(&gic_spi_lock);
 	gic_distributor_settle();
-	gic_v3_spi_unmask(intid);
+	gic_spi_unmask(intid);
 	return KERN_SUCCESS;
 }
 
 /* ... and gives it back: disabled, nothing pending, and no handler of it running when this returns. */
 void
-gic_v3_spi_detach(uint32_t intid)
+gic_spi_detach(uint32_t intid)
 {
-	gic_v3_spi_mask(intid);
+	gic_spi_mask(intid);
 	if (gicd_base != 0 && intid >= GIC_INTID_SPI_MIN && intid < GIC_INTID_SPURIOUS_MIN) {
 		gic_write32(gicd_base + GICD_ICPENDR(intid / 32), 1u << (intid % 32));
 	}
@@ -343,7 +343,7 @@ gic_v3_spi_detach(uint32_t intid)
 
 /* How many have arrived since it was attached. */
 uint64_t
-gic_v3_spi_count(uint32_t intid)
+gic_spi_count(uint32_t intid)
 {
 	for (unsigned i = 0; i < GIC_SPI_MOST; i++) {
 		if (gic_spi[i].intid == intid) {
@@ -403,7 +403,7 @@ gic_irq_handler(__unused void *target, __unused void *refCon, __unused void *nub
  * by a processor that is about to be switched off for that (psci_smp.c).
  */
 void
-gic_v3_irq_quiesce(void)
+gic_irq_quiesce(void)
 {
 	int cpu;
 
@@ -434,12 +434,12 @@ gic_v3_irq_quiesce(void)
  * core asked to go with an interrupt pending and the CPU interface still passing it on does not go cleanly, and the next
  * kernel that is started on it hangs.
  *
- * Only this processor's part: the drivers' shared interrupts are the system's, and go with it (gic_v3_irq_quiesce(), by
+ * Only this processor's part: the drivers' shared interrupts are the system's, and go with it (gic_irq_quiesce(), by
  * whoever ends it). A core that went to sleep took them all with it, and the system woke without its storage's, its
  * screen's or its touch's.
  */
 void
-gic_v3_irq_cpu_shutdown(void)
+gic_irq_cpu_shutdown(void)
 {
 	vm_offset_t gicr;
 	int cpu;
@@ -478,7 +478,7 @@ static uint64_t gicr_stride;
 #define GIC_PRIORITY_SLEEP_MASK         0x40
 
 void
-gic_v3_irq_sleep_enter(void)
+gic_irq_sleep_enter(void)
 {
 	vm_offset_t gicr = gicr_cpu_base[cpu_number()];
 
@@ -491,7 +491,7 @@ gic_v3_irq_sleep_enter(void)
 }
 
 void
-gic_v3_irq_sleep_exit(void)
+gic_irq_sleep_exit(void)
 {
 	vm_offset_t gicr = gicr_cpu_base[cpu_number()];
 
@@ -532,7 +532,7 @@ gic_find_redistributor(void)
 
 /* Per-CPU bring-up: every processor calls this for itself, the boot processor first. */
 void
-gic_v3_irq_cpu_init(void)
+gic_irq_cpu_init(void)
 {
 	int cpu = cpu_number();
 	vm_offset_t gicr;
@@ -540,7 +540,7 @@ gic_v3_irq_cpu_init(void)
 
 	/*
 	 * (the device tree's node is read once, by the boot processor; the rest is done every time a
-	 * processor comes up, also one that the firmware switched off (gic_v3_irq_cpu_shutdown()) and
+	 * processor comes up, also one that the firmware switched off (gic_irq_cpu_shutdown()) and
 	 * has started again: its CPU interface and its redistributor were left with everything off)
 	 */
 	if (gicd_base == 0) {
