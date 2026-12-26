@@ -39,8 +39,8 @@
 #define LOADER_LOG_RING (1024 * 1024)
 
 #if defined(GENERIC_GIC_V3_IRQ)
-extern void gic_v3_irq_quiesce(void);
-extern void gic_v3_irq_cpu_shutdown(void);
+extern void gic_irq_quiesce(void);
+extern void gic_irq_cpu_shutdown(void);
 #endif
 
 void loader_log_putc(char c);
@@ -475,7 +475,7 @@ loader_jump(uint64_t reason, uint64_t code)
 	}
 	loader_return_entered = true;
 #if defined(GENERIC_GIC_V3_IRQ)
-	gic_v3_irq_quiesce();
+	gic_irq_quiesce();
 	/*
 	 * With a core of its own (bootcpu=) the kernel does not go back into the loader's code on
 	 * this processor: the stub leaves the log where the loader's core finds it and has the
@@ -484,7 +484,7 @@ loader_jump(uint64_t reason, uint64_t code)
 	 */
 	if (PE_parse_boot_argn("bootcpu", &own_core, sizeof(own_core))) {
 		__builtin_arm_wsr64("CNTV_CTL_EL0", CNTV_CTL_EL0_IMASKED);
-		gic_v3_irq_cpu_shutdown();
+		gic_irq_cpu_shutdown();
 	}
 #endif
 
