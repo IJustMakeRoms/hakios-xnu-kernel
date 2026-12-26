@@ -137,6 +137,27 @@ void gic_v3_irq_sleep_exit(void);
 void gic_v3_irq_signal(uint32_t phys_id);
 void gic_v3_irq_signal_stop(uint32_t phys_id);
 
+/* Generic CPU-interface operations used by controller-independent power code. */
+uint64_t gic_irq_acknowledge(void);
+void gic_irq_complete(uint64_t token);
+
+/*
+ * Keep the interrupt acknowledge token opaque to power-management code. GICv2
+ * and GICv3 both require the complete IAR value to be written back on EOI.
+ */
+uint64_t
+gic_irq_acknowledge(void)
+{
+	return __builtin_arm_rsr64("ICC_IAR1_EL1");
+}
+
+void
+gic_irq_complete(uint64_t token)
+{
+	__builtin_arm_wsr64("ICC_EOIR1_EL1", token);
+	__builtin_arm_isb(ISB_SY);
+}
+
 static inline uint32_t
 gic_read32(vm_offset_t addr)
 {
