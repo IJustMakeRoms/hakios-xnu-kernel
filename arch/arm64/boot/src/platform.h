@@ -5,7 +5,8 @@
 struct platform {
 	const char *name;
 	uint64_t io_base, io_size;       /* one window covering the SoC peripherals */
-	uint64_t gic_dist, gic_redist;   /* GICv3 */
+	uint64_t gic_dist, gic_redist;   /* GICv3 distributor and redistributors */
+	uint64_t gic_cpu, gic_hyp, gic_vcpu; /* GICv2 CPU, hypervisor and virtual CPU interfaces */
 	uint64_t gic_redist_size;        /* the redistributors' region, 0 = 1 MB (8 GICv3 frames of 128 KB) */
 	uint64_t gic_redist_stride;      /* the distance between redistributors, 0 = as GICR_TYPER says */
 	uint64_t uart;                   /* PL011, 0 if none */
