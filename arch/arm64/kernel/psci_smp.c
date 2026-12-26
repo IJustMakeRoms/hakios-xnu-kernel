@@ -531,6 +531,9 @@ extern volatile bool hakios_buttons_woke;
 extern bool hakios_sleep_alive(bool feed);
 extern void gic_v3_irq_sleep_enter(void);
 extern void gic_v3_irq_sleep_exit(void);
+/* Controller-neutral acknowledge token: backend preserves the complete IAR value. */
+extern uint64_t gic_irq_acknowledge(void);
+extern void gic_irq_complete(uint64_t token);
 extern uint64_t wake_abstime;
 extern void arm_init_cpu(cpu_data_t *cpu_data_ptr, uint64_t hib_header_phys);
 
@@ -617,10 +620,9 @@ psci_smp_sleep_boot_cpu(void)
 		 * hypervisor it stays pending until it is, and every WFI after the first ended at once (some 3 million a
 		 * second). Only it gets past the priority mask; anything else counted (it would be a bug).
 		 */
-		iar = __builtin_arm_rsr64("ICC_IAR1_EL1");
+		iar = gic_irq_acknowledge();
 		if ((iar & 0xffffff) < 1020) {
-			__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
-			__builtin_arm_isb(ISB_SY);
+			gic_irq_complete(iar);
 			if ((iar & 0xffffff) != 27) {
 				others++;
 				other = iar & 0xffffff;
