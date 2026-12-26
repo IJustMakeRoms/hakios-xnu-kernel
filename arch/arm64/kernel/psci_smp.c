@@ -326,9 +326,9 @@ psci_smp_switch_off(bool system_ends)
 	/* leave nothing behind that would interrupt a core that is no longer there */
 	__builtin_arm_wsr64("CNTV_CTL_EL0", CNTV_CTL_EL0_IMASKED);
 	if (system_ends) {
-		gic_v3_irq_quiesce();
+		gic_irq_quiesce();
 	}
-	gic_v3_irq_cpu_shutdown();
+	gic_irq_cpu_shutdown();
 	os_atomic_store(&psci_smp_cpu_stage[cpu_number()], PSCI_SMP_CPU_OFF, release);
 	__builtin_arm_dsb(DSB_SY);
 
@@ -371,7 +371,7 @@ psci_smp_stop_rest(void)
 		cpu_data_t *cdp = cpu_datap(cpu);
 
 		if (cpu != me && cdp != NULL && (cpu == psci_smp_boot_cpu() || (psci_smp_started & (1u << cpu)))) {
-			gic_v3_irq_signal_stop(cdp->cpu_phys_id);
+			gic_irq_signal_stop(cdp->cpu_phys_id);
 		}
 	}
 	/* for those that wait with their interrupts off (wait_while_mp_kdp_trap(), after a panic) */
@@ -409,7 +409,7 @@ psci_smp_stop_others(void)
 		psci_smp_note(" ends the system: the return to the boot loader is the boot processor's to make\n", me);
 		os_atomic_store(&psci_smp_boot_wanted, true, release);
 		__builtin_arm_dsb(DSB_SY);
-		gic_v3_irq_signal_stop(cpu_datap(psci_smp_boot_cpu())->cpu_phys_id);
+		gic_irq_signal_stop(cpu_datap(psci_smp_boot_cpu())->cpu_phys_id);
 		__builtin_arm_sev();
 		now = mach_absolute_time();
 		nanoseconds_to_absolutetime(PSCI_SMP_STOP_SECONDS * NSEC_PER_SEC, &deadline);
@@ -507,7 +507,7 @@ psci_smp_cpu_sleep(void)
  * (processor_sleep() -> cpu_sleep() -> PE_cpu_machine_quiesce() -> GenericARMCPU::quiesceCPU()). The other processors
  * have switched themselves off by then (CPU_OFF, quiesceCPU on each), and IOCPUSleepKernel() starts them again on wake.
  * This one stays on -- its state is the kernel's, which nothing here could restore -- and waits in WFI, with nothing but
- * its own virtual timer let through to it (gic_v3_irq_sleep_enter()): ten times a second it looks at the power button
+ * its own virtual timer let through to it (gic_irq_sleep_enter()): ten times a second it looks at the power button
  * (bsd/dev/board/buttons.c) and the clock, and every ten seconds it feeds the hypervisor's watchdog and the heartbeat a
  * watching loader goes by (osfmk/arm64/loader_return.c). Interrupts of the devices stay pending meanwhile and are taken
  * on waking. It wakes for:
@@ -529,8 +529,8 @@ uint64_t psci_sleep_wake_at;            /* mach_absolute_time() of a wake asked 
 extern bool hakios_buttons_power_down(void);
 extern volatile bool hakios_buttons_woke;
 extern bool hakios_sleep_alive(bool feed);
-extern void gic_v3_irq_sleep_enter(void);
-extern void gic_v3_irq_sleep_exit(void);
+extern void gic_irq_sleep_enter(void);
+extern void gic_irq_sleep_exit(void);
 /* Controller-neutral acknowledge token: backend preserves the complete IAR value. */
 extern uint64_t gic_irq_acknowledge(void);
 extern void gic_irq_complete(uint64_t token);
@@ -604,7 +604,7 @@ psci_smp_sleep_boot_cpu(void)
 		loader_log_line(line);
 	}
 
-	gic_v3_irq_sleep_enter();
+	gic_irq_sleep_enter();
 	began = last_alive = now;
 	next = now + tick;
 	while (reason == NULL) {
@@ -656,7 +656,7 @@ psci_smp_sleep_boot_cpu(void)
 			reason = "sleep_wake_after";
 		}
 	}
-	gic_v3_irq_sleep_exit();
+	gic_irq_sleep_exit();
 	/*
 	 * looks: ten a second. WFIs ended early: by something the priority mask let through, which a processor that sleeps
 	 * should not have -- the first one's highest pending interrupt (ICC_HPPIR1_EL1, 1023: none) and ISR_EL1 (I 0x80,
