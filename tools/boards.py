@@ -914,7 +914,7 @@ def load(problems=None):
                     end = base + size
                     # The loader publishes peripheral addresses as offsets from io_base. Every
                     # register window it describes must therefore fit inside that same range.
-                    extents = {'gic_dist': 0x1000 if 'gic_cpu' in platform else 0x10000,
+                    extents = {'gic_dist': 0x10000,
                                'gic_redist': platform.get('gic_redist_size', 0x100000),
                                'gic_cpu': 0x1000, 'gic_hyp': 0x2000, 'gic_vcpu': 0x2000,
                                'uart': 0x1000}
