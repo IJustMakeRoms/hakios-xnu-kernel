@@ -151,6 +151,16 @@ gic_irq_acknowledge(void)
 	return __builtin_arm_rsr64("ICC_IAR1_EL1");
 }
 
+/* Controller-neutral sleep diagnostic: pending interrupt and optional status. */
+uint64_t
+gic_irq_pending(uint64_t *status)
+{
+	if (status != NULL) {
+		*status = __builtin_arm_rsr64("ISR_EL1");
+	}
+	return __builtin_arm_rsr64("ICC_HPPIR1_EL1");
+}
+
 void
 gic_irq_complete(uint64_t token)
 {
