@@ -2237,6 +2237,15 @@ diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
 +{
 +	gic_irq_cpu_init();
 +}
++#elif defined(GENERIC_GIC_V2_IRQ)
++/* Exynos 7904: memory-mapped GICv2 distributor and CPU interface. */
++extern void gic_irq_cpu_init(void);
++
++void
++pe_init_fiq()
++{
++	gic_irq_cpu_init();
++}
  #else
  void
  pe_init_fiq()
@@ -2373,6 +2382,15 @@ diff --git a/pexpert/pexpert/arm64/board_config.h b/pexpert/pexpert/arm64/board_
 +
 +#define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
 +#endif  /* ARM64_BOARD_CONFIG_BCM2837 */
+
++#ifdef ARM64_BOARD_CONFIG_EXYNOS7904
++#include <pexpert/arm64/EXYNOS7904.h>
++
++#define MAX_L2_CLINE                   6
++#define MAX_CPUS                       8
++#define MAX_CPU_CLUSTERS               1
++#define CORE_NCTRS                     8
++#endif  /* ARM64_BOARD_CONFIG_EXYNOS7904 */
 +
 +
  #ifdef ARM64_BOARD_CONFIG_VMAPPLE
