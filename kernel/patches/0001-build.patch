@@ -489,7 +489,8 @@ diff --git a/pexpert/pexpert/arm64/Makefile b/pexpert/pexpert/arm64/Makefile
  	H17.h \
 -	VMAPPLE.h
 +	VMAPPLE.h \
-+	BCM2837.h
++	BCM2837.h \
++	EXYNOS7904.h
  
  
  # Headers installed into System.framework/PrivateHeaders (userspace internal SDK only).
