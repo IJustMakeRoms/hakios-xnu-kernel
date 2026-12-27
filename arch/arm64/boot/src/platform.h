@@ -16,7 +16,7 @@ struct platform {
 	int uefi_charger;                /* the firmware has Qualcomm's charger protocols: the battery is read through them */
 	int cores;                       /* at most this many processor cores, numbered from 0 ... */
 	int has_mpidrs;                  /* mpidrs[] gives each logical CPU's exact hardware affinity ID */
-	uint32_t mpidrs[8];               /* indexed by logical CPU; used when has_mpidrs is set */                       /* at most this many processor cores, numbered from 0 ... */
+	uint32_t mpidrs[8];               /* indexed by logical CPU; used when has_mpidrs is set */
 	int core_shift;                  /* ... in this bit of MPIDR: the phone numbers them in the second affinity field */
 	uint32_t timeout_scale;          /* a kernel on several cores gets this much longer to wait for a lock, 0: as it is */
 	uint32_t small_cores;            /* a bit for each of the slower cores, by number: "small-core" in the device tree */
