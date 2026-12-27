@@ -632,8 +632,7 @@ psci_smp_sleep_boot_cpu(void)
 		if (now < next) {
 			/* ended by something else than the timer: what the CPU interface had for it, the first time */
 			if (early++ == 0) {
-				pending = __builtin_arm_rsr64("ICC_HPPIR1_EL1");
-				isr = __builtin_arm_rsr64("ISR_EL1");
+				pending = gic_irq_pending(&isr);
 			}
 			continue;
 		}
@@ -659,7 +658,7 @@ psci_smp_sleep_boot_cpu(void)
 	gic_irq_sleep_exit();
 	/*
 	 * looks: ten a second. WFIs ended early: by something the priority mask let through, which a processor that sleeps
-	 * should not have -- the first one's highest pending interrupt (ICC_HPPIR1_EL1, 1023: none) and ISR_EL1 (I 0x80,
+	 * should not have -- the first one's highest pending interrupt (1023: none) and controller status (I 0x80,
 	 * F 0x40) say what.
 	 */
 	snprintf(line, sizeof(line), "hakios: sleep: awake after %llu.%01llu s and %u looks: %s; %u WFIs ended early "
