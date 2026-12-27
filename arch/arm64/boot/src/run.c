@@ -207,7 +207,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 			}
 		}
 		if (this_logical < 0) {
-			print("CPU topology: current MPIDR %x is not in the platform table; refusing to guess\\n", this_mpidr);
+			print("CPU topology: current MPIDR %x is not in the platform table; refusing to guess\n", this_mpidr);
 			return 0;
 		}
 	}
@@ -229,7 +229,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 		if (starts_with(c, "bootcpu=") && (c == pi.cmdline || c[-1] == ' ') && c[8] >= '0' && c[8] <= '7') {
 			int requested = c[8] - '0';
 			if (requested >= PLAT->cores) {
-				print("bootcpu=%d: platform has only %d cores\\n", (uint64_t)requested, (uint64_t)PLAT->cores);
+				print("bootcpu=%d: platform has only %d cores\n", (uint64_t)requested, (uint64_t)PLAT->cores);
 				return 0;
 			}
 			kernel_logical = requested;
