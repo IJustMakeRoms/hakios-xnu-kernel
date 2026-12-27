@@ -527,7 +527,7 @@ def check_file(path, data, schema, problems):
             check_table(f'{rel} [{section}]', value, schema[section], problems)
     platform = data.get('platform')
     if isinstance(platform, dict):
-        if 'mpidrs' in platform:
+        if 'mpidrs' in platform and isinstance(platform['mpidrs'], list) and all(type(mpidr) is int for mpidr in platform['mpidrs']):
             mpidrs = platform['mpidrs']
             if len(mpidrs) != platform.get('cores'):
                 problems.add(f'{rel} [platform]', f'mpidrs has {len(mpidrs)} entries but cores is {platform.get("cores")}')
