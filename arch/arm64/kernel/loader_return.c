@@ -38,7 +38,7 @@
 #define LOADER_LOG_HEAD (256 * 1024)
 #define LOADER_LOG_RING (1024 * 1024)
 
-#if defined(GENERIC_GIC_V3_IRQ)
+#if defined(GENERIC_GIC_V2_IRQ) || defined(GENERIC_GIC_V3_IRQ)
 extern void gic_irq_quiesce(void);
 extern void gic_irq_cpu_shutdown(void);
 #endif
