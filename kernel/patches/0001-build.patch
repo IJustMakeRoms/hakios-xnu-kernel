@@ -351,7 +351,7 @@ diff --git a/makedefs/MakeInc.def b/makedefs/MakeInc.def
  
  SPTM_ENABLED_SOCS_MacOSX = t6000 t8112 t6020 t8122 t6030 t6031 t6041 t6050 t8132 t8142
  EXCLAVES_ENABLED_SOCS_MacOSX = t8142 t6050
-@@ -79,6 +79,7 @@ COMPONENT_LIST	= osfmk bsd libkern iokit pexpert libsa security san
+@@ -79,6 +79,8 @@ COMPONENT_LIST	= osfmk bsd libkern iokit pexpert libsa security san
  COMPONENT	= $(if $(word 2,$(subst /, ,$(RELATIVE_SOURCE_PATH))),$(word 2,$(subst /, ,$(RELATIVE_SOURCE_PATH))),$(firstword $(subst /, ,$(RELATIVE_SOURCE_PATH))))
  COMPONENT_IMPORT_LIST = $(filter-out $(COMPONENT),$(COMPONENT_LIST))
  
@@ -442,7 +442,7 @@ diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
  osfmk/arm64/bcopy.s standard
  osfmk/arm64/bzero.s standard
  osfmk/arm/caches.c		standard
-@@ -123,6 +123,16 @@ osfmk/arm64/corecrypto/sha256_compress_arm64.s	standard
+@@ -123,6 +123,17 @@ osfmk/arm64/corecrypto/sha256_compress_arm64.s	standard
  osfmk/arm64/x86_64_compat.c	standard
  
  osfmk/arm/counter.c	standard
