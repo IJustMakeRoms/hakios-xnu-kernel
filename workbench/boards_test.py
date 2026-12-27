@@ -393,6 +393,18 @@ class Check(Sandbox):
             with self.assertRaises(boards.boardfile.FileError, msg=bad):
                 boards.boardfile.numbers(bad, 4)
 
+    def test_platform_register_windows_fit_the_io_range(self):
+        self.assertEqual(self.problems(), '')
+        self.soc('io-size = <0x3fc00000>;', 'io-size = <0x1000>;')
+        self.assertIn('gic-dist 0x17a00000 (size 0x10000) is outside io_base..io_base+io_size',
+                      self.problems())
+        self.soc('io-size = <0x1000>;', 'io-size = <0x3fc00000>;')
+        self.soc('io-base = <0x400000>;', 'io-base = <0>;')
+        self.assertIn('io_base must not be 0', self.problems())
+        self.soc('io-base = <0>;', 'io-base = <0xfffffffffffff000>;')
+        self.soc('io-size = <0x3fc00000>;', 'io-size = <0x2000>;')
+        self.assertIn('io_base + io_size overflows a 64-bit physical address', self.problems())
+
     def test_explicit_mpidr_table_is_validated_and_generated(self):
         values = '0x100 0x101 0x102 0x103 0x200 0x201 0x0 0x1'
         self.soc('\t\tcore-shift = <8>;', f'\t\tcore-shift = <8>;\n\t\tmpidrs = <{values}>;')
