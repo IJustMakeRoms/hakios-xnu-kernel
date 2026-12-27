@@ -289,7 +289,7 @@ void gic_irq_cpu_init(void) {
 	gic_write32(gicd_base + GICD_ISENABLER(0), mine);
 	gic_write32(gicc_base + GICC_PMR, 0xff);
 	gic_write32(gicc_base + GICC_BPR, 0);
-	gic_write32(gicc_base + GICC_CTLR, 1);
+	gic_write32(gicc_base + GICC_CTLR, 2);
 	__builtin_arm_dsb(DSB_SY);
 	__builtin_arm_isb(ISB_SY);
 	gic_cpu_up[cpu] = true;
