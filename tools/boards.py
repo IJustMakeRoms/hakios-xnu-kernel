@@ -90,7 +90,7 @@ SOC_SCHEMA = {
                  'gic_cpu': (U64, False), 'gic_hyp': (U64, False), 'gic_vcpu': (U64, False),
                  'gic_redist_size': (U64, False), 'gic_redist_stride': (U64, False), 'uart': (U64, False),
                  'ufs': (U64, False),
-                 'cores': (int, True), 'core_shift': (int, True), 'small_cores': (int, False),
+                 'cores': (int, True), 'core_shift': (int, True), 'mpidrs': ([int], False), 'small_cores': (int, False),
                  'psci': (('smc', 'hvc'), True), 'timeout_scale': (int, False)},
     'clocks': {'gcc': (int, True), 'gcc_disp_ahb_cbcr': (int, False), 'dispcc': (int, False),
                'dispcc_mdss_gdscr': (int, False), 'dispcc_mdss_ahb_cbcr': (int, False),
@@ -527,6 +527,14 @@ def check_file(path, data, schema, problems):
             check_table(f'{rel} [{section}]', value, schema[section], problems)
     platform = data.get('platform')
     if isinstance(platform, dict):
+        if 'mpidrs' in platform:
+            mpidrs = platform['mpidrs']
+            if len(mpidrs) != platform.get('cores'):
+                problems.add(f'{rel} [platform]', f'mpidrs has {len(mpidrs)} entries but cores is {platform.get("cores")}')
+            if len(set(mpidrs)) != len(mpidrs):
+                problems.add(f'{rel} [platform]', 'mpidrs entries must be unique')
+            if any(mpidr > 0xffffff for mpidr in mpidrs):
+                problems.add(f'{rel} [platform]', 'mpidrs entries must fit the 24-bit MPIDR affinity value used by the loader')
         v2 = any(key in platform for key in ('gic_cpu', 'gic_hyp', 'gic_vcpu'))
         if v2:
             missing = [key for key in ('gic_cpu', 'gic_hyp', 'gic_vcpu') if key not in platform]
@@ -1290,10 +1298,13 @@ def platforms_text(socs, boards):
         for key in ('gic_redist_size', 'gic_redist_stride', 'uart', 'ufs'):
             if key in platform:
                 fields.append(f'.{key} = {platform[key]:#010x}')
+        if 'mpidrs' in platform:
+            fields.append('.mpidrs = { ' + ', '.join(f'{mpidr:#x}u' for mpidr in platform['mpidrs']) + ' }')
         fields += [f'.psci_hvc = {int(platform["psci"] == "hvc")}',
                    f'.log_other_cpu = {int(loader.get("log_other_cpu", False))}',
                    f'.uefi_charger = {int(loader.get("uefi_charger", False))}',
                    f'.cores = {platform["cores"]}', f'.core_shift = {platform["core_shift"]}',
+                   f'.has_mpidrs = {int("mpidrs" in platform)}',
                    f'.timeout_scale = {platform.get("timeout_scale", 0)}',
                    f'.small_cores = {platform.get("small_cores", 0):#x}',
                    f'.fb_base = {loader.get("fb_base", 0):#010x}']
