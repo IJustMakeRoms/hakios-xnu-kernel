@@ -29,7 +29,7 @@ extern "C" {
 extern "C" {
 kern_return_t processor_exit(processor_t processor);
 
-/* osfmk/arm64/psci_smp.c and gic_v3_irq.c */
+/* osfmk/arm64/psci_smp.c and the selected GIC driver */
 void psci_smp_init(void);
 kern_return_t psci_smp_start_cpu(int cpu);
 void psci_smp_cpu_running(void);
@@ -40,7 +40,7 @@ void ml_cpu_init_completed(void);
 /* the scheduler knows every processor (ml_cpu_init_completed()): the system may sleep (iokit/Kernel/IOPMrootDomain.cpp) */
 bool hakios_cpus_ready;
 extern uint64_t psci_sleep_wake_at;
-void gic_v3_irq_signal(uint32_t phys_id);
+void gic_irq_signal(uint32_t phys_id);
 uint64_t ml_get_hwclock(void);
 void loader_log_line(const char *line);        /* osfmk/arm64/loader_return.c: the log the loader keeps whole */
 
@@ -60,8 +60,7 @@ static void registerWakeSettings(void);
  * cpu_machine_init() on the boot processor.
  *
  * The other processors are started through the firmware (PSCI CPU_ON, see
- * osfmk/arm64/psci_smp.c) and signalled with interrupts of the GIC
- * (osfmk/arm64/gic_v3_irq.c). How many there are is the device tree's and the
+ * osfmk/arm64/psci_smp.c) and signalled with interrupts from the selected GIC controller. How many there are is the device tree's and the
  * boot-arg cpus=N's to say (ml_parse_cpu_topology()); with one, nothing of
  * that is used.
  */
@@ -150,7 +149,7 @@ GenericARMCPU::initCPU(bool boot)
 		 * (cpu_signal_handler() lifts SIGPdisabled), and until then it does not go to
 		 * sleep when idle either: send it its first.
 		 */
-		gic_v3_irq_signal(physID);
+		gic_irq_signal(physID);
 	}
 }
 
@@ -193,7 +192,7 @@ GenericARMCPU::haltCPU(void)
 void
 GenericARMCPU::signalCPU(IOCPU * target)
 {
-	gic_v3_irq_signal(((GenericARMCPU *)target)->physID);
+	gic_irq_signal(((GenericARMCPU *)target)->physID);
 }
 
 const OSSymbol *
