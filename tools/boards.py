@@ -903,6 +903,30 @@ def load(problems=None):
             elif soc['platform'].get('io_base') == 0:
                 problems.add(rel, 'soc.dtsi [platform]: io_base must not be 0 (XNU then takes the '
                                   'machine for one without a SoC)')
+            elif soc['platform'].get('io_size') == 0:
+                problems.add(rel, 'soc.dtsi [platform]: io_size must not be 0')
+            else:
+                platform = soc['platform']
+                base, size = platform['io_base'], platform['io_size']
+                if base + size > 1 << 64:
+                    problems.add(rel, 'soc.dtsi [platform]: io_base + io_size overflows a 64-bit physical address')
+                else:
+                    end = base + size
+                    # The loader publishes peripheral addresses as offsets from io_base. Every
+                    # register window it describes must therefore fit inside that same range.
+                    extents = {'gic_dist': 0x1000 if 'gic_cpu' in platform else 0x10000,
+                               'gic_redist': platform.get('gic_redist_size', 0x100000),
+                               'gic_cpu': 0x1000, 'gic_hyp': 0x2000, 'gic_vcpu': 0x2000,
+                               'uart': 0x1000}
+                    for key, extent in extents.items():
+                        address = platform.get(key)
+                        if address is not None and (address < base or address + extent > end):
+                            problems.add(rel, f'soc.dtsi [platform]: {key} {address:#x} (size {extent:#x}) '
+                                               f'is outside io_base..io_base+io_size ({base:#x}..{end:#x})')
+                    address = platform.get('ufs')
+                    if address is not None and not base <= address < end:
+                        problems.add(rel, f'soc.dtsi [platform]: ufs {address:#x} is outside '
+                                           f'io_base..io_base+io_size ({base:#x}..{end:#x})')
         cores = soc.get('platform', {}).get('cores')
         if isinstance(cores, int) and not 1 <= cores <= 8:
             # (the loader keeps a table of eight cores' MPIDRs, arch/arm64/boot/src/run.c, and HAKIOS's boards have eight)
