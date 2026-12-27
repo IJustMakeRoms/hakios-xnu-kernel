@@ -393,6 +393,24 @@ class Check(Sandbox):
             with self.assertRaises(boards.boardfile.FileError, msg=bad):
                 boards.boardfile.numbers(bad, 4)
 
+    def test_explicit_mpidr_table_is_validated_and_generated(self):
+        values = '0x100 0x101 0x102 0x103 0x200 0x201 0x0 0x1'
+        self.soc('\\t\\tcore-shift = <8>;', f'\\t\\tcore-shift = <8>;\\n\\t\\tmpidrs = <{values}>;')
+        self.assertEqual(self.problems(), '')
+        socs, boards_found = boards.load()
+        generated = boards.platforms_text(socs, boards_found)
+        self.assertIn('.has_mpidrs = 1,', generated)
+        self.assertIn('.mpidrs = { 0x100u, 0x101u, 0x102u, 0x103u, 0x200u, 0x201u, 0x0u, 0x1u }', generated)
+
+        self.soc(f'\\t\\tmpidrs = <{values}>;', '\\t\\tmpidrs = <0x100 0x101 0x102 0x103 0x200 0x201 0x0>;')
+        self.assertIn('mpidrs has 7 entries but cores is 8', self.problems())
+        self.soc('mpidrs = <0x100 0x101 0x102 0x103 0x200 0x201 0x0>;',
+                 'mpidrs = <0x100 0x101 0x102 0x103 0x200 0x201 0x0 0x0>;')
+        self.assertIn('mpidrs entries must be unique', self.problems())
+        self.soc('mpidrs = <0x100 0x101 0x102 0x103 0x200 0x201 0x0 0x0>;',
+                 'mpidrs = <0x100 0x101 0x102 0x103 0x200 0x201 0x0 0x1000000>;')
+        self.assertIn('24-bit MPIDR affinity value', self.problems())
+
     def test_a_complete_board_is_accepted(self):
         self.assertEqual(self.problems(), '')
 
