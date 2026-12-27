@@ -197,6 +197,20 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 
 	/* "bootcpu=N" among the kernel's arguments: run it on core N (see run_on_other_cpu) */
 	uint64_t this_mpidr = READ_SYSREG(MPIDR_EL1) & 0xFFFFFF, kernel_mpidr = this_mpidr;
+	int this_logical = (int)(this_mpidr >> PLAT->core_shift), kernel_logical = this_logical;
+	if (PLAT->has_mpidrs) {
+		this_logical = kernel_logical = -1;
+		for (int i = 0; i < PLAT->cores; i++) {
+			if (PLAT->mpidrs[i] == this_mpidr) {
+				this_logical = kernel_logical = i;
+				break;
+			}
+		}
+		if (this_logical < 0) {
+			print("CPU topology: current MPIDR %x is not in the platform table; refusing to guess\\n", this_mpidr);
+			return 0;
+		}
+	}
 	/* "cpus=N" or "cpumask=M" there too: the kernel may have more cores than the one it starts on */
 	int more_cores = 0, battery_requested = 0, ufs_requested = 0;
 	/* "torch=N" (not 0) there too: the phone's flashlight is the kernel's (bsd/dev/board/torch.c) */
@@ -213,7 +227,13 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	hc_requested = 0;
 	for (const char *c = pi.cmdline; *c; c++) {
 		if (starts_with(c, "bootcpu=") && (c == pi.cmdline || c[-1] == ' ') && c[8] >= '0' && c[8] <= '7') {
-			kernel_mpidr = (uint64_t)(c[8] - '0') << PLAT->core_shift;
+			int requested = c[8] - '0';
+			if (requested >= PLAT->cores) {
+				print("bootcpu=%d: platform has only %d cores\\n", (uint64_t)requested, (uint64_t)PLAT->cores);
+				return 0;
+			}
+			kernel_logical = requested;
+			kernel_mpidr = PLAT->has_mpidrs ? PLAT->mpidrs[requested] : (uint64_t)requested << PLAT->core_shift;
 		}
 		more_cores |= (starts_with(c, "cpus=") || starts_with(c, "cpumask=")) && (c == pi.cmdline || c[-1] == ' ');
 		battery_requested |= starts_with(c, "battery=1") && (c == pi.cmdline || c[-1] == ' ') &&
@@ -245,6 +265,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	}
 	if (checkpoint == CHECKPOINT_SELFTEST) {
 		kernel_mpidr = this_mpidr;
+		kernel_logical = this_logical;
 	}
 
 	/* where the kernel will show its signs of life, and how long it has said it will run */
@@ -653,21 +674,27 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	 * this loader stays on while it watches is not the kernel's, nor any the firmware runs.
 	 */
 	uint64_t cpu_mpidr[8] = { kernel_mpidr };
-	int cpu_count = 1, boot_core = (int)(kernel_mpidr >> plat->core_shift);
+	int cpu_logical[8] = { kernel_logical };
+	int cpu_count = 1, boot_core = kernel_logical;
 
 	if (more_cores) {
 		for (int distance = 1; distance < plat->cores; distance++) {
 			for (int side = 0; side < 2; side++) {
 				int core = side == 0 ? boot_core + distance : boot_core - distance;
-				uint64_t mpidr = (uint64_t)core << plat->core_shift;
+				uint64_t mpidr;
 				int64_t state;
 
-				if (core < 0 || core >= plat->cores || mpidr == this_mpidr) {
+				if (core < 0 || core >= plat->cores) {
+					continue;
+				}
+				mpidr = plat->has_mpidrs ? plat->mpidrs[core] : (uint64_t)core << plat->core_shift;
+				if (mpidr == this_mpidr) {
 					continue;
 				}
 				state = psci_call(PSCI_AFFINITY_INFO, mpidr, 0, 0);
 				if (state == 1 || state == PSCI_NOT_SUPPORTED) {
-					cpu_mpidr[cpu_count++] = mpidr;
+					cpu_mpidr[cpu_count] = mpidr;
+					cpu_logical[cpu_count++] = core;
 				} else if (state >= 0) {
 					print("core %x is not off (the firmware says %d): not the kernel's to take\n", mpidr, (uint64_t)state);
 				}
@@ -697,7 +724,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 		dt_prop_u64(&w, "peripheral-frequency", 24000000ULL);
 		/* the kernel's Edge scheduler places threads by the cluster type: E for the slower cores, P for the rest
 		 * (XNU's ml_parse_cpu_topology reads it as a number, 'E' or 'P') */
-		if (plat->small_cores & (1u << ((cpu_mpidr[i] >> plat->core_shift) & 31))) {
+		if (plat->small_cores & (1u << (cpu_logical[i] & 31))) {
 			dt_prop_u32(&w, "small-core", 1);
 			dt_prop_u32(&w, "cluster-type", 'E');
 		} else {
