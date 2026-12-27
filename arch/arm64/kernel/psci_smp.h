@@ -29,11 +29,12 @@ extern void             psci_smp_cpu_sleep(void) __dead2;
 extern void             psci_smp_sleep_boot_cpu(void) __dead2;
 extern uint64_t         psci_sleep_wake_at;
 
-/* osfmk/arm64/gic_v3_irq.c */
-extern void             gic_v3_irq_signal(uint32_t phys_id);
-extern void             gic_v3_irq_signal_stop(uint32_t phys_id);
-extern void             gic_v3_irq_quiesce(void);
-extern void             gic_v3_irq_cpu_shutdown(void);
+/* osfmk/arm64/gic_v2_irq.c or gic_v3_irq.c, selected by board configuration. */
+extern void             gic_irq_signal(uint32_t phys_id);
+extern void             gic_irq_signal_stop(uint32_t phys_id);
+extern void             gic_irq_quiesce(void);
+extern void             gic_irq_cpu_shutdown(void);
+extern uint64_t         gic_irq_pending(uint64_t *status);
 
 __END_DECLS
 
