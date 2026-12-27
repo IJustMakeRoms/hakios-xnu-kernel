@@ -6,6 +6,7 @@
  * interrupts and scheduling belong to the board driver.
  *
  * Coordinates are 12-bit values. The panel is 1200x1920 (max 1199, 1919).
+ * The vendor action field is 0=none, 1=press, 2=move, 3=release.
  */
 #ifndef _HAKIOS_STM_FTS1BA90A_REPORT_H_
 #define _HAKIOS_STM_FTS1BA90A_REPORT_H_
@@ -20,10 +21,10 @@
 #define STM_FTS_PANEL_MAX_Y      1919u
 
 enum stm_fts_action {
-	STM_FTS_ACTION_DOWN = 0,
-	STM_FTS_ACTION_MOVE = 1,
-	STM_FTS_ACTION_UP = 2,
-	STM_FTS_ACTION_NONE = 3
+	STM_FTS_ACTION_NONE = 0,
+	STM_FTS_ACTION_DOWN = 1,
+	STM_FTS_ACTION_MOVE = 2,
+	STM_FTS_ACTION_UP = 3
 };
 
 struct stm_fts_contact {
