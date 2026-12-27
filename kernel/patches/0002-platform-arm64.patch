@@ -2224,7 +2224,7 @@ diff --git a/osfmk/prng/prng_random.c b/osfmk/prng/prng_random.c
 diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
 --- a/pexpert/arm/pe_fiq.c
 +++ b/pexpert/arm/pe_fiq.c
-@@ -169,6 +169,15 @@ pe_init_fiq()
+@@ -169,6 +169,24 @@ pe_init_fiq()
  	__builtin_arm_wsr64("ICC_IGRPEN0_EL1", 1);
  	__builtin_arm_isb(ISB_SY);
  }
@@ -2367,7 +2367,7 @@ diff --git a/pexpert/arm/pe_kprintf.c b/pexpert/arm/pe_kprintf.c
 diff --git a/pexpert/pexpert/arm64/board_config.h b/pexpert/pexpert/arm64/board_config.h
 --- a/pexpert/pexpert/arm64/board_config.h
 +++ b/pexpert/pexpert/arm64/board_config.h
-@@ -304,6 +304,19 @@
+@@ -304,6 +304,27 @@
  
  
  
