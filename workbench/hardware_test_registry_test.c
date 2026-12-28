@@ -24,6 +24,6 @@ int main(void)
     CHECK(!hakios_hardware_test_register(HAKIOS_TEST_DISPLAY, test_fail));
     CHECK(hakios_hardware_test_run(HAKIOS_TEST_DISPLAY) == HAKIOS_TEST_RAN);
     CHECK(calls == 2);
-    puts("hardware_test_registry: 12 checks, ok");
+    puts("hardware_test_registry: 13 checks, ok");
     return 0;
 }
