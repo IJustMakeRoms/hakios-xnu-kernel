@@ -42,6 +42,8 @@ exynos_display_startup_may_program(
 
     if (!exynos_display_clock_session_ready(state->clock_session))
         return false;
+    if (!exynos_dphy_session_ready(state->dphy_session))
+        return false;
 
     return exynos_hx8279d_framebuffer_valid(
         state->framebuffer_address,
