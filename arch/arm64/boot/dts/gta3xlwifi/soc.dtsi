@@ -1,0 +1,28 @@
+/dts-v1/;
+
+/*
+ * Exynos 7904 candidate platform data for SM-T510 (gta3xlwifi).
+ * Addresses and CPU topology require confirmation against the tablet's
+ * actual boot-time device tree before hardware access is enabled.
+ */
+
+/ {
+	name = "exynos7904";
+	description = "Samsung Exynos 7904 (universal7904)";
+
+	platform {
+		io-base = <0x10000000>;
+		io-size = <0x05000000>;
+
+		gic-dist = <0x12301000>;
+		gic-cpu = <0x12302000>;
+		gic-hyp = <0x12304000>;
+		gic-vcpu = <0x12306000>;
+
+		cores = <8>;
+		core-shift = <0>;
+		mpidrs = <0x100 0x101 0x102 0x103 0x200 0x201 0x0 0x1>;
+		small-cores = <0x3f>;
+		psci = "smc";
+	};
+};
