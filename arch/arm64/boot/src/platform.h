@@ -34,11 +34,27 @@ struct platform {
 };
 
 /*
- * The boards the loader knows: platform_NAME for each, and platforms[], the ones told apart by the
- * framebuffer base their UEFI reports (a display that matches none is QEMU's ramfb: platform_qemu_virt).
- * Generated from the repository's arch/arm64/boot/dts/NAME/board.dts (loader { }) and soc.dtsi (platform { }) by
- * tools/boards.py gen; a port to another device adds its files there (Documentation/porting.md), not code here.
- * The board's name goes to the kernel as /chosen/darwin-board, where the kernel finds its own row
- * (bsd/dev/board/board.c).
+ * The generated table contains every board whose SoC has platform data. platforms[] contains only boards
+ * identified automatically by a known GOP framebuffer base; platforms_by_name[] also contains boards
+ * whose framebuffer or UEFI handoff is not known yet. Those boards can be selected explicitly from the
+ * payload command line with hakios_board=NAME. tools/boards.py generates both tables.
  */
 #include "platforms.h"
+
+/* Exact, length-delimited lookup: the payload's board name need not be copied or NUL-terminated. */
+static const struct platform *
+platform_find_name(const char *name, size_t length)
+{
+	for (unsigned i = 0; i < sizeof(platforms_by_name) / sizeof(platforms_by_name[0]); i++) {
+		const char *candidate = platforms_by_name[i]->name;
+		size_t n = 0;
+
+		while (candidate[n] != 0) {
+			n++;
+		}
+		if (n == length && memcmp(candidate, name, length) == 0) {
+			return platforms_by_name[i];
+		}
+	}
+	return 0;
+}
