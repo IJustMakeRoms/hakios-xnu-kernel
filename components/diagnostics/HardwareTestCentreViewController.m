@@ -36,7 +36,7 @@
     cell.detailTextLabel.text = available ? @"Ready to test" : @"Driver not ported yet";
     cell.detailTextLabel.textColor = available ? [UIColor secondaryLabelColor]
                                                 : [UIColor tertiaryLabelColor];
-    cell.selectionStyle = UITableViewCellSelectionStyledefault;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     return cell;
 }
 
@@ -51,7 +51,7 @@
             message:@"This test is selectable, but its hardware driver has not been ported. No hardware action was performed."
             preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"OK"
-                                                  style:UIAlertActionStyledefault
+                                                  style:UIAlertActionStyleDefault
                                                 handler:nil]];
         [self presentViewController:alert animated:YES completion:nil];
         return;
@@ -64,7 +64,7 @@
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:name
         message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK"
-        style:UIAlertActionStyledefault handler:nil]];
+        style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
     [self.tableView reloadData];
 }
