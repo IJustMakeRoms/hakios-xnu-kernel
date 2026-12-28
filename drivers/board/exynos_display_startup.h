@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include "exynos_display_power_provider.h"
 #include "exynos_display_clock_provider.h"
+#include "exynos_dphy_provider.h"
 #include "exynos_display_mode.h"
 
 struct exynos_display_startup_state {
@@ -21,6 +22,7 @@ struct exynos_display_startup_state {
     const struct exynos_display_power_session *power_session;
     bool smmu_attached;
     const struct exynos_display_clock_session *clock_session;
+    const struct exynos_dphy_session *dphy_session;
     uint64_t framebuffer_address;
     uint64_t framebuffer_length;
     uint32_t framebuffer_stride;
