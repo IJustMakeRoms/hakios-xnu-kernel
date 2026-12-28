@@ -374,3 +374,51 @@ Vendor source:
 These interfaces and tests are not a working Exynos power-domain or PHY driver.
 The platform providers still need implementation. They do not issue hardware
 writes, and DSIM handover has not been tested on the tablet.
+
+## DISPAUD secure backend, D-PHY lease and read-only status probe
+
+Additional vendor analysis confirmed:
+- Samsung's PHY driver treats `samsung,mipi-phy-dsim` as a shared M4S4
+  resource. The PMU isolation bit is bit 0 at offset `0x678`. On PHY init,
+  it reads isolation and records when firmware already left the PHY in
+  isolation-bypass state. A later PHY power-on then avoids disturbing the
+  bootloader-initialised link. HakiOS now has an injected D-PHY lease interface
+  that preserves this indication and only releases after a successful
+  provider power-off.
+- The vendor secure monitor uses action 0 for peripheral save and action 1
+  for peripheral restore, with resource `0x148F0000`. The vendor generic
+  power-domain order is CAL power-on then secure restore, and secure save
+  before CAL power-off. The new `exynos_dispaud_backend.h` models this order,
+  serialises shared leases through injected lock callbacks, retries a failed
+  secure restore, and keeps the lease active if shutdown fails. The
+  `can_power_down` callback must include ABOX, active CP-call state and every
+  other consumer of DISPAUD. The backend is an interface/state coordinator,
+  not a wired SMC or CAL implementation.
+- The read-only status probe reads only six documented status registers:
+  DECON global control at offset `0x0000`; DSIM link status at `0x0008`,
+  `0x0010`, `0x0014`; DSIM D-PHY status at `0x001C`; and the PMU D-PHY
+  isolation word at offset `0x0678`. It has no write callback and does not
+  read interrupt-pending or write-one-to-clear registers. It requires confirmed
+  register ownership, mapped MMIO and active power, clock and D-PHY sessions.
+
+New code and tests:
+- `drivers/board/exynos_dphy_provider.h`: injected DSIM D-PHY init, power-on,
+  power-off and exit lease with bootloader-initialised hint.
+- `drivers/board/exynos_dispaud_backend.h`: secure DISPAUD transition and
+  shared-lease coordinator.
+- `drivers/board/exynos_display_readout.h`: read-only DECON/DSIM/PHY snapshot.
+- `workbench/exynos_dphy_provider_test.c`: four D-PHY lease scenarios.
+- `workbench/exynos_dispaud_backend_test.c`: five secure power-domain scenarios.
+- `workbench/exynos_display_readout_test.c`: four status-probe scenarios.
+- `workbench/exynos_display_startup_test.c`: now requires D-PHY lease too.
+- All new tests are wired into `workbench/run.sh`.
+
+Vendor source:
+- [Exynos MIPI PHY driver, shared PHY and INIT_DONE handover](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/phy/phy-exynos-mipi.c#L63-L225)
+- [Exynos secure monitor peripheral save/restore](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/soc/samsung/exynos-el3_mon.c#L302-L312)
+- [Exynos CAL power-domain API](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/include/soc/samsung/cal-if.h#L26-L30)
+- [DSIM status offsets and status bits](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/video/fbdev/exynos/dpu_7885/regs-dsim.h#L15-L45)
+- [DECON global status fields](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/video/fbdev/exynos/dpu_7885/regs-decon.h#L115-L135)
+
+These are portable interfaces and tests, not working hardware providers. No
+real SMC, CAL, D-PHY or display register access has been performed by HakiOS.
