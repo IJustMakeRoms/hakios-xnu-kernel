@@ -1421,8 +1421,8 @@ class Generate(Sandbox):
         (self.dir / 'devices/bare').mkdir()
         shutil.copy(self.dir / 'devices/phone/soc.dtsi', self.dir / 'devices/bare')
         (self.dir / 'devices/bare/board.dts').write_text(
-            '/ {\\n\\tname = "bare";\\n\\tdescription = "No UEFI profile yet";\\n'
-            '\\tsoc = "sm0001";\\n\\tfeatures = <>;\\n};\\n')
+            '/ {\n\tname = "bare";\n\tdescription = "No UEFI profile yet";\n'
+            '\tsoc = "sm0001";\n\tfeatures = <>;\n};\n')
         text = boards.platforms_text(*boards.load())
         for expected in ('static const struct platform platform_phone = {', '.name = "phone",', '.gic_redist = 0x17a60000,',
                          '.psci_hvc = 0,', '.core_shift = 8,', '.small_cores = 0xf,', '.fb_base = 0xe1000000,',
