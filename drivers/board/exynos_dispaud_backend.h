@@ -148,6 +148,16 @@ exynos_dispaud_backend_release(
      * Drop this client's lease without taking the shared domain down when
      * ABOX, a test CP call, or any other domain client still needs it.
      */
+    if (backend->secure_restore_needed) {
+        if (!ops->secure_peripheral(backend->context,
+                EXYNOS_DISPAUD_SECURE_RESTORE,
+                EXYNOS7904_DISPAUD_NEED_SMC)) {
+            ops->unlock(backend->context);
+            return EXYNOS_DISPAUD_BACKEND_FAILED;
+        }
+        backend->secure_restore_needed = false;
+    }
+
     if (!ops->can_power_down(backend->context,
                              EXYNOS7904_DISPAUD_POWER_DOWN_POLICY)) {
         backend->leases = 0u;
