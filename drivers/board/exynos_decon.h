@@ -1,0 +1,78 @@
+/*
+ * Samsung Exynos 7885/7904 DECON-F register definitions.
+ *
+ * Register offsets are taken from the SM-T510 vendor kernel's
+ * drivers/video/fbdev/exynos/dpu_7885/regs-decon.h.
+ *
+ * This file deliberately defines the register map only. It does not imply
+ * that clocks, power domains, DSI, or the panel have been initialized.
+ */
+#ifndef HAKIOS_EXYNOS_DECON_H
+#define HAKIOS_EXYNOS_DECON_H
+
+/* SM-T510 Exynos 7904 DECON-F physical register window. */
+#define EXYNOS7904_DECON_F_BASE                 0x14860000u
+#define EXYNOS7904_DECON_F_SIZE                 0x00010000u
+
+/* Global control and status. */
+#define DECON_GLOBAL_CONTROL                    0x0000u
+#define DECON_GLOBAL_CONTROL_SRESET             (1u << 28)
+#define DECON_GLOBAL_CONTROL_RUN_STATUS         (1u << 4)
+#define DECON_GLOBAL_CONTROL_IDLE_STATUS        (1u << 5)
+#define DECON_GLOBAL_CONTROL_ENABLE             (1u << 1)
+#define DECON_GLOBAL_CONTROL_ENABLE_F           (1u << 0)
+
+/* Interrupt control/status. */
+#define DECON_INTERRUPT_ENABLE                  0x0040u
+#define DECON_INTERRUPT_PENDING                 0x004cu
+#define DECON_INT_FRAME_DONE                    (1u << 13)
+#define DECON_INT_FRAME_START                   (1u << 12)
+#define DECON_INT_UNDERFLOW                     (1u << 8)
+#define DECON_INT_EXTRA                         (1u << 4)
+
+/* Shadow-register update request. */
+#define DECON_SHADOW_REG_UPDATE_REQ             0x0060u
+#define DECON_SHADOW_UPDATE_GLOBAL              (1u << 31)
+#define DECON_SHADOW_UPDATE_WIN(n)              (1u << (n))
+
+/* Software/hardware frame trigger. */
+#define DECON_HW_SW_TRIG_CONTROL                0x0070u
+#define DECON_HW_TRIG_SELECT_MASK               (0x3u << 24)
+#define DECON_HW_TRIG_SELECT_DDI0               (0x0u << 24)
+#define DECON_SW_TRIG_ENABLE                    (1u << 8)
+#define DECON_HW_TRIG_MASK_DECON                (1u << 4)
+#define DECON_SW_TRIG_TIMER_CLEAR               (1u << 3)
+#define DECON_SW_TRIG_TIMER_ENABLE              (1u << 2)
+#define DECON_HW_TRIG_ENABLE                    (1u << 0)
+
+/* Display interface timing and dimensions. */
+#define DECON_DISPIF_CONTROL                    0x0140u
+#define DECON_DISPIF_TIMING_CONTROL_0           0x0150u
+#define DECON_DISPIF_TIMING_CONTROL_1           0x0154u
+#define DECON_DISPIF_TIMING_CONTROL_2           0x0158u
+#define DECON_DISPIF_TIMING_CONTROL_3           0x015cu
+#define DECON_DISPIF_SIZE_CONTROL_0             0x0160u
+#define DECON_DISPIF_SIZE_CONTROL_1             0x0164u
+
+/* Window register bank. */
+#define DECON_WIN_CONTROL_0(n)                  (0x1000u + ((n) * 0x30u))
+#define DECON_WIN_CONTROL_1(n)                  (0x1004u + ((n) * 0x30u))
+#define DECON_WIN_START_POSITION(n)             (0x1008u + ((n) * 0x30u))
+#define DECON_WIN_END_POSITION(n)               (0x100cu + ((n) * 0x30u))
+#define DECON_WIN_PIXEL_COUNT(n)                (0x1010u + ((n) * 0x30u))
+#define DECON_WIN_CHANNEL                      (0x1014u)
+#define DECON_WIN_START_TIME                   (0x1018u)
+#define DECON_WIN_COLOR_MAP                    (0x101cu)
+#define DECON_WIN_ALPHA                         (0x1020u)
+#define DECON_WIN_BLEND                         (0x1024u)
+#define DECON_WIN_PLANE_ALPHA                   (0x1028u)
+#define DECON_WIN_BUF_START                     (0x102cu)
+
+/*
+ * DECON is not safe to reinitialize from this register map alone.
+ * The SM-T510 uses a DECON clock gate and pd_dispaud power domain, plus
+ * DPP0, DSIM0, PHY and HX8279D panel sequencing. Preserve bootloader scanout
+ * until those dependencies and framebuffer ownership are handled.
+ */
+
+#endif /* HAKIOS_EXYNOS_DECON_H */
