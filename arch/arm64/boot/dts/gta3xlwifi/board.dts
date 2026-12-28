@@ -1,0 +1,18 @@
+/dts-v1/;
+
+/*
+ * HakiOS board package for Samsung Galaxy Tab A 10.1 (2019), SM-T510.
+ * Keep features disabled until each Exynos driver is actually ported.
+ */
+
+/ {
+	name = "gta3xlwifi";
+	description = "Samsung Galaxy Tab A 10.1 (2019), SM-T510";
+	soc = "exynos7904";
+
+	features = <>;
+
+	backlight {
+		type = "soft";
+	};
+};
