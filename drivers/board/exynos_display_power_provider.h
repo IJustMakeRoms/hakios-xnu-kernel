@@ -24,6 +24,16 @@
 #define EXYNOS_DISPLAY_POWER_BUSY            -2
 #define EXYNOS_DISPLAY_POWER_FAILED          -3
 
+/*
+ * Conservative form of the vendor PD_OK_AUD predicate:
+ * when ABOX is built in, it must be idle, and no test CP call may be active.
+ */
+static inline bool
+exynos_dispaud_power_down_allowed(bool abox_active, bool test_cp_call_active)
+{
+    return !abox_active && !test_cp_call_active;
+}
+
 struct exynos_display_power_provider {
     void *context;
     bool (*get)(void *context, uint32_t cal_id, uint32_t secure_resource);
