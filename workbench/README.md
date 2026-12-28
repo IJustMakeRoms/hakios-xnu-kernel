@@ -225,3 +225,26 @@ tests are built with from these and the repository's own boards.
   its time runs out, two minutes by default: `MUTATE_SECONDS=20 workbench/mutants.py ...` makes a run over a
   driver whose scenarios wait take minutes and not hours.
 - Add it to `workbench/run.sh` (`make lint` says so of a test that no script of `workbench/` runs).
+
+## SM-T510 display test-pattern emulator
+
+This host utility renders a 1200x1920 RGB test image using the HX8279D
+panel profile and the framebuffer bounds helper. It is useful for checking
+the intended image layout before wiring up the real DECON/DSIM driver.
+
+Build and render:
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -O2 workbench/exynos_display_emulator.c -o exynos-display
+./exynos-display hakios-display.ppm
+```
+
+Open the PPM in an image viewer, or convert it to PNG with ImageMagick:
+
+```sh
+magick hakios-display.ppm hakios-display.png
+```
+
+This is a host-side framebuffer renderer, not a cycle-accurate Exynos/QEMU
+machine emulator. It does not model DSI electrical signalling, controller
+timing, clocks, power domains, or physical panel behaviour.
