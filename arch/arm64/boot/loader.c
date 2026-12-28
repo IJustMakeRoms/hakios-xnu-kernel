@@ -85,9 +85,13 @@ efi_main(efi_handle image, efi_system_table *st)
 		SCREEN.width = GOP->mode->info->width;
 		SCREEN.height = GOP->mode->info->height;
 		SCREEN.stride = GOP->mode->info->pixels_per_scanline * 4;
-		for (unsigned i = 0; i < sizeof(platforms) / sizeof(platforms[0]); i++)
-			if (platforms[i]->fb_base == SCREEN.base)
+		for (unsigned i = 0; i < sizeof(platforms) / sizeof(platforms[0]); i++) {
+			if (platforms[i]->fb_base != 0 && platforms[i]->fb_base == SCREEN.base) {
 				PLAT = platforms[i];
+				PLAT_SELECTED = 1;
+				break;
+			}
+		}
 		/* Only QEMU maps fw_cfg at 0x09020000. A real phone with an
 		 * unrecognized GOP base still has a usable firmware framebuffer;
 		 * don't probe QEMU MMIO just because no board profile matched. */
@@ -97,7 +101,11 @@ efi_main(efi_handle image, efi_system_table *st)
 			print("display: unknown framebuffer; keeping the firmware mode\n");
 		print("display %d x %d at %x\n", (uint64_t)SCREEN.width, (uint64_t)SCREEN.height, SCREEN.base);
 	}
-	print("platform %s\n", PLAT->name);
+	if (PLAT_SELECTED) {
+		print("platform %s\\n", PLAT->name);
+	} else {
+		print("platform not identified; payload must specify hakios_board=NAME\\n");
+	}
 
 	install_exception_hook();
 	wdt_arm();
