@@ -102,9 +102,9 @@ efi_main(efi_handle image, efi_system_table *st)
 		print("display %d x %d at %x\n", (uint64_t)SCREEN.width, (uint64_t)SCREEN.height, SCREEN.base);
 	}
 	if (PLAT_SELECTED) {
-		print("platform %s\\n", PLAT->name);
+		print("platform %s\n", PLAT->name);
 	} else {
-		print("platform not identified; payload must specify hakios_board=NAME\\n");
+		print("platform not identified; payload must specify hakios_board=NAME\n");
 	}
 
 	install_exception_hook();
