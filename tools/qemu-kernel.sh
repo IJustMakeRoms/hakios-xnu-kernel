@@ -145,7 +145,7 @@ else
 		identity=$W/identity.bin
 	fi
 	# the console on the screen too only for a picture of it: in QEMU each line scrolls the whole framebuffer
-	cmdline="$verbose cpus=$cpus${screen:+ console_screen=1}${with_devices:+ virtio_net=1 virtio_input=1}${disk:+ virtio_blk=1}${audio:+ virtio_sound=1}${defconfig:+ $defconfig} $args"
+	cmdline="$verbose hakios_board=qemu-virt cpus=$cpus${screen:+ console_screen=1}${with_devices:+ virtio_net=1 virtio_input=1}${disk:+ virtio_blk=1}${audio:+ virtio_sound=1}${defconfig:+ $defconfig} $args"
 	python3 "$HERE/arch/arm64/boot/mkpayload.py" -o "$W/payload.bin" kernel="$kernel" ${ramdisk:+ramdisk="$ramdisk"} \
 		${identity:+identity="$identity"} "--cmdline=${cmdline# }" > /dev/null || die "no payload"
 fi
