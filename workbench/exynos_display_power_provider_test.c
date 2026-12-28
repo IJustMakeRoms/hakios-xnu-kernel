@@ -40,6 +40,11 @@ static void acquire_release_uses_provider_reference(void)
     assert(EXYNOS7904_DISPAUD_DOMAIN_SIZE == 0x20u);
     assert(EXYNOS7904_DISPAUD_CAL_ID == 0xB1380000u);
     assert(EXYNOS7904_DISPAUD_NEED_SMC == 0x148F0000u);
+    assert(EXYNOS7904_DISPAUD_POWER_DOWN_POLICY == 0x1u);
+    assert(exynos_dispaud_power_down_allowed(false, false));
+    assert(!exynos_dispaud_power_down_allowed(true, false));
+    assert(!exynos_dispaud_power_down_allowed(false, true));
+    assert(!exynos_dispaud_power_down_allowed(true, true));
 
     assert(exynos_display_power_session_get(&provider, &session) ==
            EXYNOS_DISPLAY_POWER_OK);
