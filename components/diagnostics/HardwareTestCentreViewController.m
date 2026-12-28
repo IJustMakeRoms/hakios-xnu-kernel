@@ -1,11 +1,8 @@
-#import <UIKit/UIKit.h>
+#import "HardwareTestCentreViewController.h"
 #import "hardware_test_registry.h"
 
 /* A selectable test remains visible even when its device driver is not ported.
  * This view never probes hardware itself: only a registered driver callback can run. */
-@interface HAKHardwareTestCentreViewController : UITableViewController
-@end
-
 @implementation HAKHardwareTestCentreViewController
 
 - (void)viewDidLoad {
