@@ -116,6 +116,7 @@ run synaptics_report_test -I"$SRC" "$HERE/synaptics_report_test.c"
 run exynos7904_s3c_i2c_clock_test -I"$HERE/.." "$HERE/exynos7904_s3c_i2c_clock_test.c"
 run exynos_display_test "$HERE/exynos_display_test.c"
 run exynos_display_preflight_test "$HERE/exynos_display_preflight_test.c"
+run exynos_display_startup_test "$HERE/exynos_display_startup_test.c"
 run hardware_test_registry_test "$HERE/hardware_test_registry_test.c" "$HERE/../components/diagnostics/hardware_test_registry.c"
 # the data volume's store (init/var_store.c), against libmini's header as on the phone, over a sparse file for the partition
 run var_store_test -I"$HERE/../lib/libmini" "$HERE/var_store_test.c"
