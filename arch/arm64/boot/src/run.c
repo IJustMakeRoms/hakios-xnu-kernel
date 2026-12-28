@@ -73,6 +73,47 @@ show_boot_logo(const uint8_t *logo, uint32_t size)
 	flush_dcache(SCREEN.base, SCREEN.base + (uint64_t)SCREEN.stride * SCREEN.height);
 	return y0 + h + h / 3;
 }
+/* Resolve platforms that have no verified GOP framebuffer base, such as an early board port. */
+static int
+platform_select_from_cmdline(const char *cmdline)
+{
+	const struct platform *requested = 0;
+	int seen = 0;
+
+	while (*cmdline != 0) {
+		while (*cmdline == ' ' || *cmdline == '\t') {
+			cmdline++;
+		}
+		const char *word = cmdline;
+		while (*cmdline != 0 && *cmdline != ' ' && *cmdline != '\t') {
+			cmdline++;
+		}
+		size_t length = (size_t)(cmdline - word);
+		if (length >= 13 && memcmp(word, "hakios_board=", 13) == 0) {
+			if (seen) {
+				print("payload has more than one hakios_board= argument; refusing to guess\n");
+				return 0;
+			}
+			seen = 1;
+			requested = platform_find_name(word + 13, length - 13);
+			if (requested == 0) {
+				print("hakios_board= does not name a platform in this loader build; refusing kernel start\n");
+				return 0;
+			}
+		}
+	}
+	if (seen) {
+		PLAT = requested;
+		PLAT_SELECTED = 1;
+		print("platform %s selected by hakios_board\n", PLAT->name);
+	}
+	if (!PLAT_SELECTED) {
+		print("no verified platform identity; add hakios_board=NAME to the payload cmdline; refusing kernel start\n");
+		return 0;
+	}
+	return 1;
+}
+
 static int
 run_kernel(int have_checkpoint, uint64_t checkpoint)
 {
@@ -87,6 +128,9 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	}
 	if (!parse_payload(&pi, 1) || pi.kernel == NULL) {
 		print("no kernel in payload\n");
+		return 0;
+	}
+	if (!platform_select_from_cmdline(pi.cmdline)) {
 		return 0;
 	}
 	if (!have_checkpoint) {
