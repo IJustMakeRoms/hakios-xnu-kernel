@@ -1417,15 +1417,26 @@ class Generate(Sandbox):
         (self.dir / 'devices/emu/board.dts').write_text(
             '/ {\n\tname = "emu";\n\tdescription = "An emulator";\n\tsoc = "sm0001";\n\tfeatures = <>;\n'
             '\tbacklight {\n\t\ttype = "soft";\n\t};\n\tloader {\n\t};\n};\n')
+        # A board with SoC platform data but no loader section can still be selected by name.
+        (self.dir / 'devices/bare').mkdir()
+        shutil.copy(self.dir / 'devices/phone/soc.dtsi', self.dir / 'devices/bare')
+        (self.dir / 'devices/bare/board.dts').write_text(
+            '/ {\\n\\tname = "bare";\\n\\tdescription = "No UEFI profile yet";\\n'
+            '\\tsoc = "sm0001";\\n\\tfeatures = <>;\\n};\\n')
         text = boards.platforms_text(*boards.load())
         for expected in ('static const struct platform platform_phone = {', '.name = "phone",', '.gic_redist = 0x17a60000,',
                          '.psci_hvc = 0,', '.core_shift = 8,', '.small_cores = 0xf,', '.fb_base = 0xe1000000,',
-                         'static const struct platform platform_emu = {'):
+                         'static const struct platform platform_emu = {', 'static const struct platform platform_bare = {'):
             self.assertIn(expected, text)
-        # only a board with a framebuffer to be known by is in the list the loader searches
+        # Every platform is name-selectable, while automatic GOP matching stays restricted to framebuffer profiles.
+        named = text[text.index('platforms_by_name[] = {'):text.index('platforms[] = {')]
+        self.assertIn('&platform_phone,', named)
+        self.assertIn('&platform_emu,', named)
+        self.assertIn('&platform_bare,', named)
         listed = text[text.index('platforms[] = {'):]
         self.assertIn('&platform_phone,', listed)
         self.assertNotIn('&platform_emu,', listed)
+        self.assertNotIn('&platform_bare,', listed)
 
     def test_user_space_gets_what_it_is_told_of_each_board(self):
         text = boards.user_boards_text(*boards.load())
