@@ -301,3 +301,29 @@ New pure helpers:
 These helpers do not read or write hardware. The display driver still needs a
 real Exynos clock-controller and power-domain integration, SMMU setup, safe
 firmware-scanout handover, DPP/DECON/DSIM programming, and panel sequencing.
+
+## Exynos display clock provider contract
+
+`drivers/board/exynos_display_clock_provider.h` now defines an injected clock
+provider for the SM-T510 display path. It acquires the DISPAUD bus, DPU SMMU,
+DPU DPP, DPU DMA and DECON0 in a fixed order. A failed acquisition releases
+only the references acquired by that session, in reverse order. Normal release
+also unwinds in reverse order.
+
+The provider callbacks must be reference-counted. DISPAUD clocks are shared
+with ABOX/audio clients, so the display path must release only its own clock
+references. The header deliberately contains no register writes and no
+default provider. The SoC-specific adapter, power-domain controller and
+actual clock enable path have not been implemented.
+
+The startup gate in `exynos_display_startup.h` now requires a live, complete
+clock session rather than a caller-supplied readiness bitmask. This prevents
+the later display driver from claiming that clocks are ready without passing
+through the provider interface.
+
+Host test:
+`cc -std=c11 -Wall -Wextra -Werror -O2 workbench/exynos_display_clock_provider_test.c -o clock-test && ./clock-test`
+
+The clock-provider test covers successful acquisition order, duplicate acquisition
+rejection, reverse-order release, rollback after a failed clock request, and
+invalid provider callbacks. It is also included in `workbench/run.sh`.
