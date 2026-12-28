@@ -52,13 +52,13 @@ exynos_dsim_choose_handover(
         state->data_lane_count != EXYNOS7904_DSI_DATA_LANES)
         return EXYNOS_DSIM_HANDOVER_REFUSE;
 
-    if (state->dsim_in_bootloader_init_state && state->pll_stable)
-        return EXYNOS_DSIM_HANDOVER_KEEP_FIRMWARE_LINK;
-
     if (!state->phy_provider_acquired ||
         !state->display_clocks_ready ||
         !state->panel_rails_ready)
         return EXYNOS_DSIM_HANDOVER_REFUSE;
+
+    if (state->dsim_in_bootloader_init_state && state->pll_stable)
+        return EXYNOS_DSIM_HANDOVER_KEEP_FIRMWARE_LINK;
 
     return EXYNOS_DSIM_HANDOVER_INITIALIZE_LINK;
 }
