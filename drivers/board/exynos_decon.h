@@ -59,14 +59,10 @@
 #define DECON_WIN_CONTROL_1(n)                  (0x1004u + ((n) * 0x30u))
 #define DECON_WIN_START_POSITION(n)             (0x1008u + ((n) * 0x30u))
 #define DECON_WIN_END_POSITION(n)               (0x100cu + ((n) * 0x30u))
-#define DECON_WIN_PIXEL_COUNT(n)                (0x1010u + ((n) * 0x30u))
-#define DECON_WIN_CHANNEL                      (0x1014u)
-#define DECON_WIN_START_TIME                   (0x1018u)
-#define DECON_WIN_COLOR_MAP                    (0x101cu)
-#define DECON_WIN_ALPHA                         (0x1020u)
-#define DECON_WIN_BLEND                         (0x1024u)
-#define DECON_WIN_PLANE_ALPHA                   (0x1028u)
-#define DECON_WIN_BUF_START                     (0x102cu)
+#define DECON_WIN_COLORMAP_0(n)                 (0x1010u + ((n) * 0x30u))
+#define DECON_WIN_COLORMAP_1(n)                 (0x1014u + ((n) * 0x30u))
+#define DECON_WIN_START_TIME_CONTROL(n)         (0x1018u + ((n) * 0x30u))
+#define DECON_WIN_PIXEL_COUNT(n)                (0x101cu + ((n) * 0x30u))
 
 /*
  * DECON is not safe to reinitialize from this register map alone.
