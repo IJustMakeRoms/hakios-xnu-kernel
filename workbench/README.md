@@ -248,3 +248,19 @@ magick hakios-display.ppm hakios-display.png
 This is a host-side framebuffer renderer, not a cycle-accurate Exynos/QEMU
 machine emulator. It does not model DSI electrical signalling, controller
 timing, clocks, power domains, or physical panel behaviour.
+
+### Inspecting a captured SM-T510 framebuffer
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -O2 workbench/exynos_display_frame.c -o exynos-frame
+# RGB888: three bytes per pixel, row stride at least 3600 bytes
+./exynos-frame rgb888 capture.raw 3600 capture.ppm
+# XRGB8888 little-endian memory layout B,G,R,X, row stride at least 4800 bytes
+./exynos-frame xrgb8888-le capture.raw 4800 capture.ppm
+```
+
+The converter requires exactly one 1200x1920 frame and an explicit byte stride.
+It rejects undersized rows and files whose length does not match the declared
+frame. The PPM can be opened in an image viewer or converted to PNG with
+ImageMagick. This lets us inspect a framebuffer dump offline; it does not read
+the tablet's memory, exercise DECON/DSIM, or prove that the physical panel works.
