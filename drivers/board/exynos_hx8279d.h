@@ -33,7 +33,7 @@
 #define EXYNOS_HX8279D_DSI_PMS_S          1u
 
 /* Vendor DTS: video mode, single DSIM, software DECON trigger. */
-#define EXYNOS_HX8279D_VIDEO_MODE         1u
+#define EXYNOS_HX8279D_VIDEO_MODE         0u /* vendor DTS mode=0: video mode */
 #define EXYNOS_HX8279D_SINGLE_DSIM        1u
 #define EXYNOS_HX8279D_DECON_SW_TRIGGER   1u
 
