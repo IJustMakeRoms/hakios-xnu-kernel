@@ -1,0 +1,50 @@
+/*
+ * Fail-closed gate for the first real Exynos display register access.
+ *
+ * All fields are facts the future driver must establish independently.
+ * This helper does not perform the checks itself and performs no hardware I/O.
+ */
+#ifndef HAKIOS_EXYNOS_DISPLAY_STARTUP_H
+#define HAKIOS_EXYNOS_DISPLAY_STARTUP_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "exynos_display_power.h"
+#include "exynos_display_clocks.h"
+#include "exynos_display_mode.h"
+
+struct exynos_display_startup_state {
+    bool matching_board;
+    bool framebuffer_handover_valid;
+    bool register_ownership_confirmed;
+    bool mmio_mapped;
+    bool dispaud_powered;
+    bool smmu_attached;
+    uint32_t clock_ready_mask;
+    uint64_t framebuffer_address;
+    uint64_t framebuffer_length;
+    uint32_t framebuffer_stride;
+};
+
+static inline bool
+exynos_display_startup_may_program(
+    const struct exynos_display_startup_state *state)
+{
+    if (!state || !state->matching_board ||
+        !state->framebuffer_handover_valid ||
+        !state->register_ownership_confirmed ||
+        !state->mmio_mapped ||
+        !state->dispaud_powered ||
+        !state->smmu_attached)
+        return false;
+
+    if (!exynos_display_clocks_ready(state->clock_ready_mask))
+        return false;
+
+    return exynos_hx8279d_framebuffer_valid(
+        state->framebuffer_address,
+        state->framebuffer_length,
+        state->framebuffer_stride);
+}
+
+#endif /* HAKIOS_EXYNOS_DISPLAY_STARTUP_H */
