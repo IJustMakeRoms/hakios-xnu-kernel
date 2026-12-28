@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "exynos_hx8279d.h"
+#include "exynos_display_hw.h"
 
 #define EXYNOS_HX8279D_H_TOTAL \
     (EXYNOS_HX8279D_WIDTH + EXYNOS_HX8279D_HBP + \
