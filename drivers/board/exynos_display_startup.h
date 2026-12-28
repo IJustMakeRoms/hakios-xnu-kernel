@@ -10,7 +10,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "exynos_display_power.h"
-#include "exynos_display_clocks.h"
+#include "exynos_display_clock_provider.h"
 #include "exynos_display_mode.h"
 
 struct exynos_display_startup_state {
@@ -20,7 +20,7 @@ struct exynos_display_startup_state {
     bool mmio_mapped;
     bool dispaud_powered;
     bool smmu_attached;
-    uint32_t clock_ready_mask;
+    const struct exynos_display_clock_session *clock_session;
     uint64_t framebuffer_address;
     uint64_t framebuffer_length;
     uint32_t framebuffer_stride;
@@ -38,7 +38,7 @@ exynos_display_startup_may_program(
         !state->smmu_attached)
         return false;
 
-    if (!exynos_display_clocks_ready(state->clock_ready_mask))
+    if (!exynos_display_clock_session_ready(state->clock_session))
         return false;
 
     return exynos_hx8279d_framebuffer_valid(
