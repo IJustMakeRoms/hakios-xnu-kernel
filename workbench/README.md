@@ -327,3 +327,50 @@ Host test:
 The clock-provider test covers successful acquisition order, duplicate acquisition
 rejection, reverse-order release, rollback after a failed clock request, and
 invalid provider callbacks. It is also included in `workbench/run.sh`.
+
+## DISPAUD power-domain ownership and DSIM handover
+
+Vendor-source analysis adds two more constraints to the display port:
+
+- The DISPAUD power-domain node is at `0x11C84020`, size `0x20`, CAL ID
+  `0xB1380000`. Its `need_smc` value is `0x148F0000`. The vendor power
+  driver runs secure peripheral restore after power-on and secure peripheral
+  save before power-off. HakiOS must use a provider that owns these shared
+  domain operations; this port does not write the PMU sequence directly.
+- The vendor `PD_OK_AUD` power-off policy checks that ABOX is off and that
+  no test CP call is active. Before DISPAUD powers off, the vendor also calls
+  `abox_disable_callback()`. A display driver must therefore only drop its
+  own power-domain reference. It must not directly power off DISPAUD.
+- DSIM0 uses the MIPI D-PHY through the PHY framework (`dsim_dphy`). The
+  D-PHY node identifies isolation offset `0x678` in the PMU syscon and owner
+  `0` for DSI. The vendor driver powers the PHY through `phy_power_on()`,
+  and only uses direct isolation-register writes in a disabled fallback build.
+  HakiOS should use a PHY provider and must not copy that fallback.
+- The vendor DSIM driver checks whether the bootloader left DSIM in its init
+  state with a stable PLL. If so, it skips DSIM link and D-PHY reinitialisation.
+  Otherwise it brings up the DSI lanes and link. It explicitly resets the
+  panel only after LP-11. HakiOS now has a pure policy helper to preserve a
+  stable firmware link and reject panel reset until LP-11 is confirmed.
+
+New helpers/tests:
+- `drivers/board/exynos_display_power_provider.h`: injected shared power-domain
+  lease using the vendor CAL ID and secure-resource identifier. Releasing the
+  lease only drops this driver's reference.
+- `drivers/board/exynos_dsim_handover.h`: DSIM0/D-PHY metadata, stable-link
+  handover decision and LP-11 panel-reset guard.
+- `workbench/exynos_display_power_provider_test.c`: power lease success,
+  failure, duplicate-get and invalid-provider tests.
+- `workbench/exynos_dsim_handover_test.c`: stable-link adoption, resource
+  checks, four-lane constraint and LP-11 reset guard.
+- `exynos_display_startup.h` now requires an acquired DISPAUD power session
+  as well as the acquired clock session.
+
+Vendor source:
+- [Power-domain driver: secure save/restore and audio power-off guard](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/soc/samsung/exynos-pd.c#L64-L112)
+- [Power-domain node](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/arch/arm64/boot/dts/exynos/dtbo/exynos7885-pm-domains.dtsi#L18-L25)
+- [DSIM and MIPI D-PHY nodes](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/arch/arm64/boot/dts/exynos/dtbo/exynos7885.dts#L1350-L1418)
+- [Vendor DSIM firmware handover and reset ordering](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/video/fbdev/exynos/dpu_7885/dsim_drv.c#L678-L849)
+
+These interfaces and tests are not a working Exynos power-domain or PHY driver.
+The platform providers still need implementation. They do not issue hardware
+writes, and DSIM handover has not been tested on the tablet.
