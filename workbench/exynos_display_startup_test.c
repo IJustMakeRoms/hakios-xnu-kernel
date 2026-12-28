@@ -54,6 +54,9 @@ static struct exynos_display_startup_state good_state(void)
     static const struct exynos_display_power_session ready_power_session = {
         true
     };
+    static const struct exynos_dphy_session ready_dphy_session = {
+        true, true, true
+    };
     struct exynos_display_startup_state state = {
         .matching_board = true,
         .framebuffer_handover_valid = true,
@@ -62,6 +65,7 @@ static struct exynos_display_startup_state good_state(void)
         .power_session = &ready_power_session,
         .smmu_attached = true,
         .clock_session = &ready_clock_session,
+        .dphy_session = &ready_dphy_session,
         .framebuffer_address = EXYNOS7904_FB_HANDOVER_BASE,
         .framebuffer_length =
             (uint64_t)EXYNOS_HX8279D_WIDTH * 4u *
@@ -97,6 +101,7 @@ static void startup_is_fail_closed_test(void)
     }
     MUST_REFUSE(smmu_attached, false);
     MUST_REFUSE(clock_session, NULL);
+    MUST_REFUSE(dphy_session, NULL);
     MUST_REFUSE(framebuffer_length, 1u);
     MUST_REFUSE(framebuffer_stride, 1u);
 #undef MUST_REFUSE
