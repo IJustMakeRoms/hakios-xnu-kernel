@@ -64,6 +64,25 @@
 #define DECON_WIN_START_TIME_CONTROL(n)         (0x1018u + ((n) * 0x30u))
 #define DECON_WIN_PIXEL_COUNT(n)                (0x101cu + ((n) * 0x30u))
 
+
+/* Window control fields from the same vendor register map. */
+#define DECON_WIN_ALPHA1(v)                    (((v) & 0xffu) << 24)
+#define DECON_WIN_ALPHA0(v)                    (((v) & 0xffu) << 16)
+#define DECON_WIN_FUNC(v)                      (((v) & 0x0fu) << 8)
+#define DECON_WIN_SOFT_RESET                   (1u << 4)
+#define DECON_WIN_ALPHA_MULT_SRC_SEL(v)        (((v) & 0x3u) << 0)
+#define DECON_WIN_START_Y(v)                   (((v) & 0x3fffu) << 16)
+#define DECON_WIN_START_X(v)                   (((v) & 0x3fffu) << 0)
+#define DECON_WIN_END_Y(v)                     (((v) & 0x3fffu) << 16)
+#define DECON_WIN_END_X(v)                     (((v) & 0x3fffu) << 0)
+#define DECON_WIN_MAPCOLOR_A(v)                (((v) & 0xffu) << 16)
+#define DECON_WIN_MAPCOLOR_R(v)                (((v) & 0xffu) << 0)
+#define DECON_WIN_MAPCOLOR_G(v)                (((v) & 0xffu) << 16)
+#define DECON_WIN_MAPCOLOR_B(v)                (((v) & 0xffu) << 0)
+#define DECON_WIN_ENABLE(n)                    (1u << (4u * (n)))
+#define DECON_WIN_MAPCOLOR_ENABLE(n)           (1u << (4u * (n) + 1u))
+#define DECON_WIN_PIXEL_COUNT(n)               (0x101cu + ((n) * 0x30u))
+
 /*
  * DECON is not safe to reinitialize from this register map alone.
  * The SM-T510 uses a DECON clock gate and pd_dispaud power domain, plus
