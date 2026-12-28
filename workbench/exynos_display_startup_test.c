@@ -48,12 +48,22 @@ static void clock_dependency_test(void)
 
 static struct exynos_display_startup_state good_state(void)
 {
+    static const struct exynos_display_clock_session ready_session = {
+        EXYNOS_DISPLAY_CLK_REQUIRED, true
+    };
     struct exynos_display_startup_state state = {
-        true, true, true, true, true, true,
-        EXYNOS_DISPLAY_CLK_REQUIRED,
-        EXYNOS7904_FB_HANDOVER_BASE,
-        (uint64_t)EXYNOS_HX8279D_WIDTH * 4u * EXYNOS_HX8279D_HEIGHT,
-        EXYNOS_HX8279D_WIDTH * 4u
+        .matching_board = true,
+        .framebuffer_handover_valid = true,
+        .register_ownership_confirmed = true,
+        .mmio_mapped = true,
+        .dispaud_powered = true,
+        .smmu_attached = true,
+        .clock_session = &ready_session,
+        .framebuffer_address = EXYNOS7904_FB_HANDOVER_BASE,
+        .framebuffer_length =
+            (uint64_t)EXYNOS_HX8279D_WIDTH * 4u *
+            EXYNOS_HX8279D_HEIGHT,
+        .framebuffer_stride = EXYNOS_HX8279D_WIDTH * 4u
     };
     return state;
 }
@@ -75,7 +85,7 @@ static void startup_is_fail_closed_test(void)
     MUST_REFUSE(mmio_mapped, false);
     MUST_REFUSE(dispaud_powered, false);
     MUST_REFUSE(smmu_attached, false);
-    MUST_REFUSE(clock_ready_mask, EXYNOS_DISPLAY_CLK_BUS_READY);
+    MUST_REFUSE(clock_session, NULL);
     MUST_REFUSE(framebuffer_length, 1u);
     MUST_REFUSE(framebuffer_stride, 1u);
 #undef MUST_REFUSE
