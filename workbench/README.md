@@ -264,3 +264,40 @@ It rejects undersized rows and files whose length does not match the declared
 frame. The PPM can be opened in an image viewer or converted to PNG with
 ImageMagick. This lets us inspect a framebuffer dump offline; it does not read
 the tablet's memory, exercise DECON/DSIM, or prove that the physical panel works.
+
+## SM-T510 display power and clock prerequisites
+
+The preflight layer is intentionally metadata-only. It records the dependencies
+found in the vendor Exynos 7885 tree and refuses to declare display startup safe
+until every prerequisite is established:
+
+- The vendor PMUCAL sequence identifies the DISPAUD power-domain configuration
+  at `0x11C80000 + 0x4020`, then waits for status at `0x11C80000 + 0x4024`
+  with the low four bits set. DISPAUD is shared with ABOX/audio clients, so the
+  display path must not power the domain off during display shutdown.
+- The display clock provider is at `0x12060000`. Its parent is
+  `UMUX_CLKCMU_DISPAUD_BUS`; the DPU leaves are `GATE_DPU_DPP`,
+  `GATE_DPU_DMA`, `GATE_DPU_DECON0`, and `GATE_SMMU_DPU`.
+- DPP0 uses the DPU SMMU and the framebuffer handover reservation. DECON-F and
+  DSIM0 are both in the DISPAUD power domain. The HX8279D remains a 1200x1920,
+  4-lane video-mode panel.
+
+Source cross-checks in the vendor tree:
+- [Exynos 7885 DPU, DSIM and DECON nodes](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/arch/arm64/boot/dts/exynos/dtbo/exynos7885.dts#L1281-L1384)
+- [Exynos 7885 display clock dependencies](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/clk/samsung/clk-exynos7885.c#L70-L85)
+- [Exynos 7885 clock IDs](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/include/dt-bindings/clock/exynos7885.h#L115-L134)
+- [DISPAUD power-domain on/off/status descriptions](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/18ac31143afefd3225e46410179091c01ce29d0f/drivers/soc/samsung/cal-if/exynos7885/pmucal_local_exynos7885.h#L1-L105)
+- [HX8279D panel timing and GPIO sequence](https://github.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/blob/deprecated/android-4.4-p/arch/arm64/boot/dts/exynos/dtbo/display-lcd_gta3xl_common.dtsi)
+
+New pure helpers:
+- `drivers/board/exynos_display_power.h`: DISPAUD status descriptor and validation.
+- `drivers/board/exynos_display_clocks.h`: clock-provider IDs and dependency checks.
+- `drivers/board/exynos_display_startup.h`: fail-closed gate requiring board match,
+  validated framebuffer handover, confirmed MMIO ownership, mapped registers,
+  powered domain, SMMU attachment and all clock dependencies.
+- `workbench/exynos_display_startup_test.c`: positive and negative checks for those
+  prerequisites.
+
+These helpers do not read or write hardware. The display driver still needs a
+real Exynos clock-controller and power-domain integration, SMMU setup, safe
+firmware-scanout handover, DPP/DECON/DSIM programming, and panel sequencing.
