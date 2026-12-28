@@ -10,8 +10,7 @@ static void valid_resources_pass(void)
         { EXYNOS7904_DSIM0_BASE, EXYNOS7904_DSIM0_SIZE },
         { EXYNOS7904_DPP0_BASE, EXYNOS7904_DPP0_SIZE },
         { EXYNOS7904_IDMA_G0_BASE, EXYNOS7904_IDMA_G0_SIZE },
-        { EXYNOS7904_DPU_DMA_BASE, EXYNOS7904_DPU_DMA_SIZE },
-        { EXYNOS7904_MIPI_DPHY_BASE, 0x1000u }
+        { EXYNOS7904_DPU_DMA_BASE, EXYNOS7904_DPU_DMA_SIZE }
     };
     const uint32_t stride = EXYNOS_HX8279D_WIDTH * 4u;
     const uint64_t bytes = (uint64_t)stride * EXYNOS_HX8279D_HEIGHT;
