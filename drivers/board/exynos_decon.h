@@ -83,6 +83,32 @@
 #define DECON_WIN_MAPCOLOR_ENABLE(n)           (1u << (4u * (n) + 1u))
 #define DECON_WIN_PIXEL_COUNT(n)               (0x101cu + ((n) * 0x30u))
 
+
+/* Additional DECON-F controls verified against Samsung's T510 vendor header. */
+#define DECON_GLOBAL_OPERATION_MODE_F          (1u << 8)
+#define DECON_GLOBAL_OPERATION_MODE_RGBIF_F    (0u << 8)
+#define DECON_GLOBAL_OPERATION_MODE_I80IF_F    (1u << 8)
+#define DECON_SRAM_SHARE_ENABLE                0x0030u
+#define DECON_EXTRA_INTERRUPT_ENABLE           0x0044u
+#define DECON_EXTRA_INTERRUPT_PENDING          0x0050u
+#define DECON_CLOCK_CONTROL_0                  0x00f0u
+#define DECON_DATA_PATH_CONTROL_0              0x0214u
+#define DECON_DATA_PATH_CONTROL_1              0x0218u
+#define DECON_DATA_PATH_CONTROL_2              0x0230u
+#define DECON_WIN_ENABLE_BIT(n)                (1u << (4u * (n)))
+#define DECON_WIN_MAPCOLOR_ENABLE_BIT(n)       (1u << (4u * (n) + 1u))
+#define DECON_WIN_CHANNEL_MAP(n, channel)      (((channel) & 0x3u) << (4u * (n)))
+#define DECON_WIN_CHANNEL_MAP_MASK(n)          (0x3u << (4u * (n)))
+#define DECON_FRAME_FIFO_0_SIZE_CONTROL_0      0x0120u
+#define DECON_FRAME_FIFO_0_SIZE_CONTROL_1      0x0124u
+#define DECON_FRAME_FIFO_1_SIZE_CONTROL_0      0x0128u
+#define DECON_FRAME_FIFO_1_SIZE_CONTROL_1      0x012cu
+#define DECON_FORMATTER_CONTROL                0x0190u
+#define DECON_FORMATTER_0_SIZE_CONTROL_0       0x01a0u
+#define DECON_FORMATTER_0_SIZE_CONTROL_1       0x01a4u
+#define DECON_BLENDER_BG_IMAGE_SIZE_0          0x0200u
+#define DECON_BLENDER_BG_IMAGE_SIZE_1          0x0204u
+
 /*
  * DECON is not safe to reinitialize from this register map alone.
  * The SM-T510 uses a DECON clock gate and pd_dispaud power domain, plus
