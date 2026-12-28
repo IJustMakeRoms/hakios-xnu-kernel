@@ -56,6 +56,7 @@ cp "$LOADER" "$W/esp/EFI/BOOT/BOOTAA64.EFI"
 # boot: until the loader says it jumps to the kernel (or a minute), what it said
 boot() {
 	local args=$1 log=$2 identity=${3:-}
+	args="hakios_board=qemu-virt${args:+ $args}"
 	python3 "$HERE/../arch/arm64/boot/mkpayload.py" -o "$W/payload.bin" kernel="$W/kernel" ${identity:+identity="$identity"} \
 		${args:+--cmdline "$args"} > /dev/null
 	cp "${FIRMWARE%CODE.fd}VARS.fd" "$W/vars.fd" 2> /dev/null || truncate -s 64M "$W/vars.fd"
