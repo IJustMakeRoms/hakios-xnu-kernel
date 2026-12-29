@@ -133,9 +133,11 @@ choose_window(const struct payload_info *pi)
 		uint64_t fb_size = (uint64_t)SCREEN.stride * SCREEN.height;
 		if (forced_hi < pi->forced_base ||
 		    (pi->forced_base < pay_hi && forced_hi > pay_lo) ||
-		    (GOP != NULL && fb_size != 0 && GOP->mode->fb_base <= UINT64_MAX - fb_size &&
+		    (GOP != NULL && GOP->mode != NULL && GOP->mode->fb_base != 0 &&
+		     SCREEN.stride != 0 && SCREEN.height != 0 && fb_size != 0 &&
+		     GOP->mode->fb_base <= UINT64_MAX - fb_size &&
 		     pi->forced_base < GOP->mode->fb_base + fb_size && forced_hi > GOP->mode->fb_base)) {
-			print("physbase overlaps payload or active framebuffer: not taken\\n");
+			print("physbase overlaps payload or active framebuffer: not taken\n");
 		} else {
 			best_base = pi->forced_base;
 			best_size = MAX_MEM_SIZE;
