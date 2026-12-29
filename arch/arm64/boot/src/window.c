@@ -74,26 +74,54 @@ choose_window(const struct payload_info *pi)
 	}
 	for (uint64_t off = 0; off < map_size; off += desc_size) {
 		efi_memory_descriptor *d = (efi_memory_descriptor *)(map_buf + off);
-		if (d->type != EfiConventionalMemory) {
+		uint64_t pieces_lo[4], pieces_hi[4];
+		unsigned pieces = 1;
+		if (d->type != EfiConventionalMemory || d->pages > (UINT64_MAX - d->phys_start) / PAGE_SIZE_MAX) {
 			continue;
 		}
-		uint64_t lo = d->phys_start, hi = d->phys_start + (d->pages << 12);
-		/* the payload sits in RAM that UEFI may consider free: stay clear of it */
-		if (lo < pay_hi && hi > pay_lo) {
-			/* (the larger of what is left below it and above it; either may be nothing, and neither sum wraps) */
-			uint64_t below = pay_lo > lo ? pay_lo - lo : 0, above = hi > pay_hi ? hi - pay_hi : 0;
+		pieces_lo[0] = d->phys_start;
+		pieces_hi[0] = d->phys_start + (d->pages << 12);
 
-			if (below > above) {           /* (the same: above it, as before) */
-				hi = pay_lo;
-			} else {
-				lo = pay_hi;
+		/* Exclude both the payload and the live GOP framebuffer. UEFI may
+		 * describe either as conventional RAM, so never let XNU's window
+		 * allocator claim pages that must remain visible on screen. */
+		uint64_t reserve_lo[2] = { pay_lo, 0 };
+		uint64_t reserve_hi[2] = { pay_hi, 0 };
+		unsigned reserves = 1;
+		if (GOP != NULL && GOP->mode != NULL && GOP->mode->fb_base != 0 &&
+		    SCREEN.stride != 0 && SCREEN.height != 0) {
+			uint64_t fb_size = (uint64_t)SCREEN.stride * SCREEN.height;
+			if (fb_size / SCREEN.stride == SCREEN.height &&
+			    GOP->mode->fb_base <= UINT64_MAX - fb_size) {
+				reserve_lo[reserves] = GOP->mode->fb_base;
+				reserve_hi[reserves++] = GOP->mode->fb_base + fb_size;
 			}
 		}
-		lo = (lo + BASE_ALIGN - 1) & ~(BASE_ALIGN - 1);
-		hi &= ~(BASE_ALIGN - 1);
-		if (hi > lo && hi - lo > best_size) {
-			best_base = lo;
-			best_size = hi - lo;
+		for (unsigned r = 0; r < reserves; r++) {
+			for (unsigned i = 0; i < pieces; i++) {
+				uint64_t lo = pieces_lo[i], hi = pieces_hi[i];
+				if (lo >= reserve_hi[r] || hi <= reserve_lo[r]) continue;
+				if (reserve_lo[r] <= lo) {
+					pieces_lo[i] = reserve_hi[r] < hi ? reserve_hi[r] : hi;
+				} else if (reserve_hi[r] >= hi) {
+					pieces_hi[i] = reserve_lo[r];
+				} else {
+					/* Split one free extent around the reserved interval. */
+					if (pieces < 4) {
+						pieces_lo[pieces] = reserve_hi[r];
+						pieces_hi[pieces++] = hi;
+					}
+					pieces_hi[i] = reserve_lo[r];
+				}
+			}
+		}
+		for (unsigned i = 0; i < pieces; i++) {
+			uint64_t lo = (pieces_lo[i] + BASE_ALIGN - 1) & ~(BASE_ALIGN - 1);
+			uint64_t hi = pieces_hi[i] & ~(BASE_ALIGN - 1);
+			if (hi > lo && hi - lo > best_size) {
+				best_base = lo;
+				best_size = hi - lo;
+			}
 		}
 	}
 	print("largest free block %x size %x\n", best_base, best_size);
@@ -101,8 +129,17 @@ choose_window(const struct payload_info *pi)
 		/* (the kernel maps its memory in blocks of that size from its base: a base between two is none it can take) */
 		print("physbase %x is not a multiple of %x: not taken\n", pi->forced_base, (uint64_t)BASE_ALIGN);
 	} else if (pi->forced_base != 0) {
-		best_base = pi->forced_base;
-		best_size = MAX_MEM_SIZE;
+		uint64_t forced_hi = pi->forced_base + MAX_MEM_SIZE;
+		uint64_t fb_size = (uint64_t)SCREEN.stride * SCREEN.height;
+		if (forced_hi < pi->forced_base ||
+		    (pi->forced_base < pay_hi && forced_hi > pay_lo) ||
+		    (GOP != NULL && fb_size != 0 && GOP->mode->fb_base <= UINT64_MAX - fb_size &&
+		     pi->forced_base < GOP->mode->fb_base + fb_size && forced_hi > GOP->mode->fb_base)) {
+			print("physbase overlaps payload or active framebuffer: not taken\\n");
+		} else {
+			best_base = pi->forced_base;
+			best_size = MAX_MEM_SIZE;
+		}
 	}
 	if (best_size > MAX_MEM_SIZE) {
 		best_size = MAX_MEM_SIZE;
