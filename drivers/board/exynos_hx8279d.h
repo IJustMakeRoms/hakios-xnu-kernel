@@ -12,6 +12,9 @@
 #ifndef HAKIOS_EXYNOS_HX8279D_H
 #define HAKIOS_EXYNOS_HX8279D_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #define EXYNOS_HX8279D_WIDTH              1200u
 #define EXYNOS_HX8279D_HEIGHT             1920u
 #define EXYNOS_HX8279D_REFRESH_HZ         60u
