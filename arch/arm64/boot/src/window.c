@@ -166,21 +166,49 @@ choose_window(const struct payload_info *pi)
 	 * it as boot-arg lowdma=<address> (LOW_DMA_SIZE bytes).
 	 */
 	if (low_dma == 0) {
-		uint64_t at = 0xFFFFFFFFULL;
-		if (EFI_ERROR(BS->allocate_pages(AllocateMaxAddress, EfiLoaderData, LOW_DMA_SIZE >> 12, &at))) {
-			at = 0;
-		}
-		if (at != 0 && at < pay_hi && at + LOW_DMA_SIZE > pay_lo) {
-			/* (over the payload, which UEFI may count as free: the devices would write into the next run's) */
-			BS->free_pages(at, LOW_DMA_SIZE >> 12);
-			at = pay_lo - 1;
-			if (pay_lo <= LOW_DMA_SIZE ||
-			    EFI_ERROR(BS->allocate_pages(AllocateMaxAddress, EfiLoaderData, LOW_DMA_SIZE >> 12, &at))) {
+		uint64_t at = 0, max_addr = 0xFFFFFFFFULL;
+		for (unsigned attempt = 0; attempt < 8; attempt++) {
+			at = max_addr;
+			if (EFI_ERROR(BS->allocate_pages(AllocateMaxAddress, EfiLoaderData,
+			    LOW_DMA_SIZE >> 12, &at))) {
 				at = 0;
+				break;
 			}
+			uint64_t end = at + LOW_DMA_SIZE;
+			uint64_t conflict_lo = UINT64_MAX;
+			int conflict = 0;
+			if (at < pay_hi && end > pay_lo) {
+				conflict = 1;
+				if (pay_lo < conflict_lo) conflict_lo = pay_lo;
+			}
+			if (win_size != 0 && win_base <= UINT64_MAX - win_size &&
+			    at < win_base + win_size && end > win_base) {
+				conflict = 1;
+				if (win_base < conflict_lo) conflict_lo = win_base;
+			}
+			if (GOP != NULL && GOP->mode != NULL && GOP->mode->fb_base != 0 &&
+			    SCREEN.stride != 0 && SCREEN.height != 0) {
+				uint64_t fb_size = (uint64_t)SCREEN.stride * SCREEN.height;
+				if (fb_size / SCREEN.stride == SCREEN.height &&
+				    GOP->mode->fb_base <= UINT64_MAX - fb_size) {
+					uint64_t fb_end = GOP->mode->fb_base + fb_size;
+					if (at < fb_end && end > GOP->mode->fb_base) {
+						conflict = 1;
+						if (GOP->mode->fb_base < conflict_lo)
+							conflict_lo = GOP->mode->fb_base;
+					}
+				}
+			}
+			if (!conflict) break;
+			if (EFI_ERROR(BS->free_pages(at, LOW_DMA_SIZE >> 12)) ||
+			    conflict_lo <= LOW_DMA_SIZE) {
+				at = 0;
+				break;
+			}
+			at = 0;
+			max_addr = conflict_lo - 1;
 		}
 		low_dma = at;
-		print("low DMA memory %x\n", low_dma);
-	}
-	return 1;
+		print("low DMA memory %x\\n", low_dma);
+	}	return 1;
 }
