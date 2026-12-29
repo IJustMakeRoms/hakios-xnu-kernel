@@ -57,7 +57,7 @@ show_boot_logo(const uint8_t *logo, uint32_t size)
 	}
 	memcpy(&w, logo + 8, 4);
 	memcpy(&h, logo + 12, 4);
-	if (w == 0 || h == 0 || w > SCREEN.width || h * 2 > SCREEN.height || (uint64_t)w * h * 4 > size - 16) {
+	if (w == 0 || h == 0 || w > SCREEN.width || h > SCREEN.height / 2 || (uint64_t)w * h * 4 > size - 16) {
 		print("the boot logo (%dx%d) does not fit the screen: the log stays\n", (uint64_t)w, (uint64_t)h);
 		return 0;
 	}
