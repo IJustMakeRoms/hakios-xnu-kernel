@@ -60,6 +60,31 @@
 #include "src/commands.c"         /* the commands taken over USB */
 #include "src/ramfb.c"            /* QEMU's display in the shape of the phone's screen */
 
+/* Accept only a complete, linear 32-bit GOP framebuffer; never infer a mode or touch display MMIO. */
+static int
+gop_framebuffer_usable(const efi_gop_mode *mode)
+{
+	const efi_gop_mode_info *info;
+	uint64_t stride, required;
+
+	if (mode == NULL || mode->info == NULL || mode->fb_base == 0 || mode->fb_size == 0) {
+		return 0;
+	}
+	info = mode->info;
+	if (info->width == 0 || info->height == 0 || info->pixels_per_scanline < info->width ||
+	    info->pixels_per_scanline > UINT32_MAX / 4 ||
+	    (info->pixel_format != 0 && info->pixel_format != 1)) {
+		return 0;
+	}
+	stride = (uint64_t)info->pixels_per_scanline * 4;
+	required = stride * info->height;
+	if (required / stride != info->height || required > mode->fb_size ||
+	    mode->fb_base > UINT64_MAX - required) {
+		return 0;
+	}
+	return 1;
+}
+
 efi_status EFIAPI
 efi_main(efi_handle image, efi_system_table *st)
 {
@@ -77,9 +102,9 @@ efi_main(efi_handle image, efi_system_table *st)
 	    READ_SYSREG(ID_AA64MMFR0_EL1), READ_SYSREG(CNTFRQ_EL0), (uint64_t)(uintptr_t)&__ImageBase);
 
 	PLAT = &platform_qemu_virt;
-	if (EFI_ERROR(BS->locate_protocol(&gop_guid, NULL, (void **)&GOP)) || GOP->mode == NULL ||
-	    GOP->mode->info == NULL || GOP->mode->fb_base == 0) {
-		GOP = NULL;                     /* no display (QEMU without -device ramfb) */
+	if (EFI_ERROR(BS->locate_protocol(&gop_guid, NULL, (void **)&GOP)) ||
+	    !gop_framebuffer_usable(GOP != NULL ? GOP->mode : NULL)) {
+		GOP = NULL;				     /* no usable linear 32-bit GOP framebuffer */
 	} else {
 		SCREEN.base = GOP->mode->fb_base;
 		SCREEN.width = GOP->mode->info->width;
