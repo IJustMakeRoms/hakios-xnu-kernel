@@ -38,6 +38,23 @@
 #define EXYNOS_HX8279D_DECON_SW_TRIGGER   1u
 
 /*
+ * Portable, data-only representation of the vendor GPIO sequencing.
+ * The future GPIO provider must resolve each signal through the board pin
+ * controller and acquire ownership before executing any step.
+ */
+enum exynos_hx8279d_gpio_signal {
+    EXYNOS_HX8279D_GPIO_LDO_ENABLE,
+    EXYNOS_HX8279D_GPIO_BUCK_ENABLE,
+    EXYNOS_HX8279D_GPIO_RESET
+};
+
+struct exynos_hx8279d_gpio_step {
+    enum exynos_hx8279d_gpio_signal signal;
+    bool high;
+    uint32_t delay_after_us;
+};
+
+/*
  * Vendor panel power-on order:
  *   LDO enable high; wait 10 ms;
  *   buck enable high; wait 15 ms.
@@ -51,5 +68,45 @@
  * gpio_lcd_rst (GPG1.7). Do not toggle until GPIO/pinctrl and regulator
  * ownership are established.
  */
+
+/* Exact ordering and delays from display-lcd_gta3xl_common.dtsi. */
+static const struct exynos_hx8279d_gpio_step
+exynos_hx8279d_power_on_sequence[] = {
+    { EXYNOS_HX8279D_GPIO_LDO_ENABLE, true, 10000u },
+    { EXYNOS_HX8279D_GPIO_BUCK_ENABLE, true, 15000u },
+};
+
+static const struct exynos_hx8279d_gpio_step
+exynos_hx8279d_power_off_sequence[] = {
+    { EXYNOS_HX8279D_GPIO_RESET, false, 0u },
+    { EXYNOS_HX8279D_GPIO_BUCK_ENABLE, false, 10000u },
+    { EXYNOS_HX8279D_GPIO_LDO_ENABLE, false, 0u },
+};
+
+static const struct exynos_hx8279d_gpio_step
+exynos_hx8279d_reset_sequence[] = {
+    { EXYNOS_HX8279D_GPIO_RESET, true, 10000u },
+    { EXYNOS_HX8279D_GPIO_RESET, false, 10000u },
+    { EXYNOS_HX8279D_GPIO_RESET, true, 10000u },
+};
+
+static inline bool
+exynos_hx8279d_gpio_sequence_valid(
+    const struct exynos_hx8279d_gpio_step *steps, uint32_t count)
+{
+    uint32_t i;
+
+    if (!steps || !count || count > 8u)
+        return false;
+
+    for (i = 0; i < count; ++i) {
+        if (steps[i].signal > EXYNOS_HX8279D_GPIO_RESET)
+            return false;
+        if (steps[i].delay_after_us > 100000u)
+            return false;
+    }
+
+    return true;
+}
 
 #endif /* HAKIOS_EXYNOS_HX8279D_H */
