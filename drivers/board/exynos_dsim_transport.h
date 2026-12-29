@@ -16,9 +16,20 @@
 #include <stdint.h>
 #include "exynos_hx8279d_commands.h"
 
-#define EXYNOS_DSIM_PKTHDR       0x58u
-#define EXYNOS_DSIM_FIFOCTRL     0x68u
+#define EXYNOS_DSIM_INTSRC        0x50u
+#define EXYNOS_DSIM_PKTHDR        0x58u
+#define EXYNOS_DSIM_FIFOCTRL      0x68u
 #define EXYNOS_DSIM_FIFO_EMPTY_PH (1u << 10)
+/* Sticky DSIM faults reported by the vendor register block. */
+#define EXYNOS_DSIM_INT_PH_FIFO_OVERFLOW (1u << 27)
+#define EXYNOS_DSIM_INT_INVALID_SFR      (1u << 23)
+#define EXYNOS_DSIM_INT_ABNORMAL_CMD     (1u << 22)
+#define EXYNOS_DSIM_INT_LPRX_TIMEOUT     (1u << 21)
+#define EXYNOS_DSIM_INT_BTA_TIMEOUT      (1u << 20)
+#define EXYNOS_DSIM_TRANSPORT_ERROR_MASK \
+    (EXYNOS_DSIM_INT_PH_FIFO_OVERFLOW | EXYNOS_DSIM_INT_INVALID_SFR | \
+     EXYNOS_DSIM_INT_ABNORMAL_CMD | EXYNOS_DSIM_INT_LPRX_TIMEOUT | \
+     EXYNOS_DSIM_INT_BTA_TIMEOUT)
 #define EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM 0x15u
 #define EXYNOS_DSIM_POLL_LIMIT   100000u
 
@@ -34,7 +45,19 @@ exynos_dsim_io_valid(const struct exynos_dsim_io *io)
     return io && io->read32 && io->write32;
 }
 
-/* Wait until the packet-header FIFO reports empty. */
+/*
+ * Do not clear sticky status here: interrupt status is write-one-to-clear,
+ * and ownership of interrupt acknowledgement belongs to the DSIM controller.
+ */
+static inline bool
+exynos_dsim_transport_error(const struct exynos_dsim_io *io)
+{
+    return !exynos_dsim_io_valid(io) ||
+           (io->read32(io->context, EXYNOS_DSIM_INTSRC) &
+            EXYNOS_DSIM_TRANSPORT_ERROR_MASK) != 0u;
+}
+
+/* Wait until the packet-header FIFO reports empty, aborting on DSIM faults. */
 static inline bool
 exynos_dsim_wait_header_empty(const struct exynos_dsim_io *io)
 {
@@ -44,9 +67,11 @@ exynos_dsim_wait_header_empty(const struct exynos_dsim_io *io)
         return false;
 
     for (i = 0; i < EXYNOS_DSIM_POLL_LIMIT; ++i) {
+        if (exynos_dsim_transport_error(io))
+            return false;
         if (io->read32(io->context, EXYNOS_DSIM_FIFOCTRL) &
             EXYNOS_DSIM_FIFO_EMPTY_PH)
-            return true;
+            return !exynos_dsim_transport_error(io);
     }
     return false;
 }
@@ -61,7 +86,8 @@ exynos_dsim_write_dcs_short(
 {
     uint32_t header;
 
-    if (!exynos_dsim_io_valid(io) || command == 0u)
+    if (!exynos_dsim_io_valid(io) || command == 0u ||
+        exynos_dsim_transport_error(io))
         return false;
 
     if (!exynos_dsim_wait_header_empty(io))
