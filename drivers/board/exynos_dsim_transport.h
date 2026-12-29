@@ -14,6 +14,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "exynos_hx8279d_commands.h"
 
 #define EXYNOS_DSIM_PKTHDR       0x58u
 #define EXYNOS_DSIM_FIFOCTRL     0x68u
