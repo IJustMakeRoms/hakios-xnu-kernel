@@ -209,6 +209,7 @@ choose_window(const struct payload_info *pi)
 			max_addr = conflict_lo - 1;
 		}
 		low_dma = at;
-		print("low DMA memory %x\\n", low_dma);
-	}	return 1;
+		print("low DMA memory %x\n", low_dma);
+	}
+	return 1;
 }
