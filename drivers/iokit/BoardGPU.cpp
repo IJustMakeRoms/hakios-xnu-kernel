@@ -37,6 +37,7 @@
 #include <IOKit/IOService.h>
 #include <IOKit/IOUserClient.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
+#include "../../drivers/board/exynos_dma_memory.h"
 #include <IOKit/IOSubMemoryDescriptor.h>
 #include <kern/clock.h>
 #include <mach/mach_time.h>
@@ -2591,4 +2592,74 @@ HakiosGPUUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 		memcpy(args->structureOutput, &r, args->structureOutputSize);
 	}
 	return ret;
+}
+
+
+/*
+ * Exynos SYSMMU page-table backing memory.
+ *
+ * This is deliberately a narrow bridge: the board driver gets a stable kernel
+ * virtual address and the physical base of one contiguous segment, while this
+ * C++ side retains ownership of the IOKit descriptor. Allocation is wired and
+ * physically contiguous; callers must still clean caches before publishing
+ * page-table entries to the SYSMMU.
+ */
+extern "C" void *
+hakios_exynos_dma_alloc(uint64_t size, uint64_t alignment,
+    uint64_t *physical, void **virtual_address)
+{
+    IOBufferMemoryDescriptor *memory;
+    IOByteCount contiguous = 0;
+    addr64_t phys;
+    void *virt;
+
+    if (physical == NULL || virtual_address == NULL || size == 0 ||
+        size > (uint64_t)((vm_size_t)-1) ||
+        alignment == 0 || (alignment & (alignment - 1)) != 0 ||
+        alignment > (uint64_t)((vm_offset_t)-1)) {
+        return NULL;
+    }
+
+    *physical = 0;
+    *virtual_address = NULL;
+
+    memory = IOBufferMemoryDescriptor::inTaskWithOptions(NULL,
+        kIODirectionInOut | kIOMemoryPhysicallyContiguous,
+        (vm_size_t)size, (vm_offset_t)alignment);
+    if (memory == NULL) {
+        return NULL;
+    }
+
+    if (memory->prepare() != kIOReturnSuccess) {
+        memory->release();
+        return NULL;
+    }
+
+    phys = memory->getPhysicalSegment(0, &contiguous, kIOMemoryMapperNone);
+    virt = memory->getBytesNoCopy();
+    if (phys == 0 || virt == NULL || contiguous < size ||
+        (phys & (alignment - 1)) != 0 ||
+        phys >= (1ULL << 36) || size > (1ULL << 36) - phys) {
+        memory->complete();
+        memory->release();
+        return NULL;
+    }
+
+    bzero(virt, (size_t)size);
+    *physical = phys;
+    *virtual_address = virt;
+    return memory;
+}
+
+extern "C" void
+hakios_exynos_dma_free(void *handle)
+{
+    IOBufferMemoryDescriptor *memory =
+        (IOBufferMemoryDescriptor *)handle;
+
+    if (memory == NULL) {
+        return;
+    }
+    memory->complete();
+    memory->release();
 }
