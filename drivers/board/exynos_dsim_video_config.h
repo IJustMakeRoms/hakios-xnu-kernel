@@ -18,6 +18,21 @@
 
 #define EXYNOS_DSIM_TIMEOUT       0x0028u
 #define EXYNOS_DSIM_ESCMODE       0x002cu
+#define EXYNOS_DSIM_CMD_CONFIG    0x0080u
+#define EXYNOS_DSIM_STOP_STATE_COUNT 10u
+#define EXYNOS_DSIM_BTA_TIMEOUT   0xffu
+#define EXYNOS_DSIM_LP_RX_TIMEOUT 0xffffu
+#define EXYNOS_DSIM_STABLE_VFP    2u
+#define EXYNOS_DSIM_PH_FIFO_THRESHOLD 32u
+#define EXYNOS_DSIM_VPORCH_CMD_ALLOW_SHIFT 24u
+#define EXYNOS_DSIM_VPORCH_STABLE_VFP_SHIFT 16u
+#define EXYNOS_DSIM_VPORCH_CMD_ALLOW_MASK (0xffu << 24)
+#define EXYNOS_DSIM_VPORCH_STABLE_VFP_MASK (0xffu << 16)
+#define EXYNOS_DSIM_ESCMODE_STOP_STATE_MASK (0x7ffu << 21)
+#define EXYNOS_DSIM_CMD_MULTI_PACKET_MASK 0x3fu
+#define EXYNOS_DSIM_CMD_MULTI_PACKET_ENABLE (1u << 8)
+#define EXYNOS_DSIM_CMD_PACKET_GO_ENABLE (1u << 16)
+#define EXYNOS_DSIM_CMD_PACKET_GO_READY (1u << 17)
 #define EXYNOS_DSIM_NUM_OF_TRANSFER 0x0030u
 #define EXYNOS_DSIM_THRESHOLD     0x0038u
 #define EXYNOS_DSIM_RESOL          0x003cu
@@ -52,7 +67,7 @@ static inline enum exynos_dsim_video_config_result
 exynos_t510_dsim_configure_video(const struct exynos_dsim_io *io)
 {
     uint32_t config, clk, status;
-    uint32_t vfp_allow;
+    uint32_t vfp_allow, cmd_config, escmode;
 
     if (!exynos_dsim_io_valid(io))
         return EXYNOS_DSIM_VIDEO_CONFIG_BAD_ARGUMENT;
@@ -92,11 +107,32 @@ exynos_t510_dsim_configure_video(const struct exynos_dsim_io *io)
                 EXYNOS_T510_PANEL_WIDTH);
 
     /*
-     * The vendor sets STABLE_VFP and CMD_ALLOW from its panel constants.
-     * Preserve their reset/firmware values here rather than guessing them.
+     * Exact Samsung vendor video-mode values:
+     * STABLE_VFP=2, CMD_ALLOW=VFP-2-3, stop-state count=0xA,
+     * BTA timeout=0xFF, LP receive timeout=0xFFFF.
      */
-    vfp_allow = EXYNOS_T510_VFP << 8 | EXYNOS_T510_VBP;
+    vfp_allow = (EXYNOS_T510_VFP << 8) | EXYNOS_T510_VBP |
+                (EXYNOS_DSIM_STABLE_VFP <<
+                 EXYNOS_DSIM_VPORCH_STABLE_VFP_SHIFT) |
+                ((EXYNOS_T510_VFP - EXYNOS_DSIM_STABLE_VFP - 3u) <<
+                 EXYNOS_DSIM_VPORCH_CMD_ALLOW_SHIFT);
     io->write32(io->context, EXYNOS_DSIM_VPORCH, vfp_allow);
+
+    io->write32(io->context, EXYNOS_DSIM_TIMEOUT,
+                (EXYNOS_DSIM_BTA_TIMEOUT << 16) |
+                EXYNOS_DSIM_LP_RX_TIMEOUT);
+    escmode = io->read32(io->context, EXYNOS_DSIM_ESCMODE);
+    escmode = (escmode & ~EXYNOS_DSIM_ESCMODE_STOP_STATE_MASK) |
+              (EXYNOS_DSIM_STOP_STATE_COUNT << 21);
+    io->write32(io->context, EXYNOS_DSIM_ESCMODE, escmode);
+
+    cmd_config = io->read32(io->context, EXYNOS_DSIM_CMD_CONFIG);
+    cmd_config &= ~(EXYNOS_DSIM_CMD_MULTI_PACKET_MASK |
+                    EXYNOS_DSIM_CMD_MULTI_PACKET_ENABLE |
+                    EXYNOS_DSIM_CMD_PACKET_GO_ENABLE |
+                    EXYNOS_DSIM_CMD_PACKET_GO_READY);
+    cmd_config |= EXYNOS_DSIM_PH_FIFO_THRESHOLD;
+    io->write32(io->context, EXYNOS_DSIM_CMD_CONFIG, cmd_config);
     io->write32(io->context, EXYNOS_DSIM_HPORCH,
                 (EXYNOS_T510_HFP << 16) | EXYNOS_T510_HBP);
     io->write32(io->context, EXYNOS_DSIM_SYNC,
