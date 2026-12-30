@@ -54,4 +54,38 @@ exynos_sysmmu_v7_stage_page_table(
     return exynos_sysmmu_v7_tlb_invalidate_all(io);
 }
 
+
+/*
+ * Update a translation while the controller is already configured. The
+ * caller must serialize these operations against other map/unmap calls and
+ * must ensure the SYSMMU is attached to this exact table.
+ */
+static inline bool
+exynos_sysmmu_v7_map_page_live(
+    const struct exynos_sysmmu_v7_io *io,
+    struct exynos_sysmmu_v7_tables *tables,
+    uint32_t iova, uint64_t physical, bool shareable)
+{
+    if (!exynos_sysmmu_v7_io_valid(io) ||
+        !exynos_sysmmu_v7_map_page(tables, iova, physical, shareable))
+        return false;
+
+    __sync_synchronize();
+    return exynos_sysmmu_v7_tlb_invalidate_all(io);
+}
+
+static inline bool
+exynos_sysmmu_v7_unmap_page_live(
+    const struct exynos_sysmmu_v7_io *io,
+    struct exynos_sysmmu_v7_tables *tables,
+    uint32_t iova)
+{
+    if (!exynos_sysmmu_v7_io_valid(io) ||
+        !exynos_sysmmu_v7_unmap_page(tables, iova))
+        return false;
+
+    __sync_synchronize();
+    return exynos_sysmmu_v7_tlb_invalidate_all(io);
+}
+
 #endif /* HAKIOS_EXYNOS_SYSMMU_V7_ATTACH_H */
