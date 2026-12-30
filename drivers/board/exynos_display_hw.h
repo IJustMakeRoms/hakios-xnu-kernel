@@ -22,6 +22,10 @@
 #define EXYNOS7904_DPU_DMA_BASE             0x148B0000u
 #define EXYNOS7904_DPU_DMA_SIZE             0x00000100u
 
+/* DPU System MMU v7 register window, from the vendor exynos7885 DTS. */
+#define EXYNOS7904_SYSMMU_DPU_BASE          0x148C0000u
+#define EXYNOS7904_SYSMMU_DPU_SIZE          0x00009000u
+
 /* MIPI D-PHY system register window, separate from DSIM controller regs. */
 #define EXYNOS7904_MIPI_DPHY_BASE           0x11C80000u
 
