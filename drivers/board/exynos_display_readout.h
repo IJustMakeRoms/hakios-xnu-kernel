@@ -103,6 +103,23 @@ exynos_display_readout_read(
     return io->read32(io->context, base + offset, value);
 }
 
+/*
+ * The four-lane panel can accept LP command traffic only when the PLL is
+ * stable and every data lane plus the clock lane is out of ULPS and in
+ * stop-state. This is a status predicate, not a link initialiser.
+ */
+static inline bool
+exynos_display_dsim_lp_command_ready(
+    const struct exynos_display_readout_snapshot *snapshot)
+{
+    return snapshot &&
+           snapshot->dsim_pll_stable &&
+           snapshot->dphy_clock_stop_state &&
+           !snapshot->dphy_clock_ulps &&
+           snapshot->dphy_data_stop_state == 0x0fu &&
+           snapshot->dphy_data_ulps_state == 0u;
+}
+
 static inline int
 exynos_display_readout_take(
     const struct exynos_display_readout_io *io,
