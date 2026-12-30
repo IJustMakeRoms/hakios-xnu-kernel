@@ -123,6 +123,7 @@ run exynos_display_power_provider_test "$HERE/exynos_display_power_provider_test
 run exynos_dsim_handover_test "$HERE/exynos_dsim_handover_test.c"
 run exynos_display_clock_provider_test "$HERE/exynos_display_clock_provider_test.c"
 run exynos_display_startup_test "$HERE/exynos_display_startup_test.c"
+run exynos_sysmmu_v7_attach_test "$HERE/exynos_sysmmu_v7_attach_test.c"
 run hardware_test_registry_test "$HERE/hardware_test_registry_test.c" "$HERE/../components/diagnostics/hardware_test_registry.c"
 # the data volume's store (init/var_store.c), against libmini's header as on the phone, over a sparse file for the partition
 run var_store_test -I"$HERE/../lib/libmini" "$HERE/var_store_test.c"
