@@ -41,6 +41,10 @@
 #define EXYNOS_DSIM_SYNC           0x0048u
 #define EXYNOS_DSIM_CONFIG_VIDEO   (1u << 18)
 #define EXYNOS_DSIM_CONFIG_HFP_DISABLE (1u << 22)
+#define EXYNOS_DSIM_CONFIG_HBP_DISABLE (1u << 21)
+#define EXYNOS_DSIM_CONFIG_HSA_DISABLE (1u << 20)
+#define EXYNOS_DSIM_CONFIG_HSE_DISABLE (1u << 23)
+#define EXYNOS_DSIM_CONFIG_SYNC_INFORM (1u << 27)
 #define EXYNOS_DSIM_CONFIG_BURST_MODE (1u << 26)
 #define EXYNOS_DSIM_CONFIG_NUM_LANES_MASK (3u << 5)
 #define EXYNOS_DSIM_CONFIG_PIXEL_FORMAT_MASK (3u << 13)
@@ -91,6 +95,10 @@ exynos_t510_dsim_configure_video(const struct exynos_dsim_io *io)
                 EXYNOS_DSIM_CONFIG_VC_MASK |
                 EXYNOS_DSIM_CONFIG_VIDEO |
                 EXYNOS_DSIM_CONFIG_HFP_DISABLE |
+                EXYNOS_DSIM_CONFIG_HBP_DISABLE |
+                EXYNOS_DSIM_CONFIG_HSA_DISABLE |
+                EXYNOS_DSIM_CONFIG_HSE_DISABLE |
+                EXYNOS_DSIM_CONFIG_SYNC_INFORM |
                 EXYNOS_DSIM_CONFIG_BURST_MODE |
                 EXYNOS_DSIM_CONFIG_LANES_MASK);
     config |= (3u << 5) | EXYNOS_DSIM_CONFIG_VIDEO |
