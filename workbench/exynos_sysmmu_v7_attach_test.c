@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../drivers/board/exynos_sysmmu_v7_attach.h"
+#include "../drivers/board/exynos_sysmmu_v7_session.h"
 
 static uint64_t next_phys = 0x10000000u;
 
@@ -90,10 +91,31 @@ static void live_mapping_flushes_tlb(void)
     exynos_sysmmu_v7_tables_destroy(&tables);
 }
 
+
+static void board_session_stays_blocked_until_explicit_owner(void)
+{
+    struct fake_sysmmu mmu = {0};
+    struct exynos_sysmmu_v7_io io = {&mmu, read32, write32};
+    struct exynos_sysmmu_v7_session session = {0};
+
+    assert(!exynos_sysmmu_v7_session_prepare(&session, &io, false, clean));
+    assert(exynos_sysmmu_v7_session_prepare(&session, &io, true, clean));
+    assert(exynos_sysmmu_v7_session_ready(&session));
+    assert(mmu.regs[EXYNOS_SYSMMU_V7_CTRL / 4u] ==
+           EXYNOS_SYSMMU_V7_CTRL_DISABLE);
+    assert(exynos_sysmmu_v7_session_map_page(&session,
+        0x10000000u, 0x21000000u, true));
+    assert(exynos_sysmmu_v7_session_unmap_page(&session, 0x10000000u));
+    assert(!exynos_sysmmu_v7_session_destroy(&session, false));
+    assert(exynos_sysmmu_v7_session_destroy(&session, true));
+    assert(!exynos_sysmmu_v7_session_ready(&session));
+}
+
 int main(void)
 {
     stage_base_and_cfg();
     live_mapping_flushes_tlb();
-    puts("Exynos SYSMMU v7 attach: 2 scenarios passed");
+    board_session_stays_blocked_until_explicit_owner();
+    puts("Exynos SYSMMU v7 attach: 3 scenarios passed");
     return 0;
 }
