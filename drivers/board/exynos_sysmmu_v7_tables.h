@@ -137,13 +137,11 @@ exynos_sysmmu_v7_unmap_page(struct exynos_sysmmu_v7_tables *tables,
     tables->clean(&tables->l2[l1_index][l2_index],
         sizeof(tables->l2[l1_index][l2_index]));
 
-    if (tables->l2_used[l1_index] == 0) {
-        tables->l1[l1_index] = 0;
-        tables->clean(&tables->l1[l1_index], sizeof(tables->l1[l1_index]));
-        hakios_exynos_dma_free(tables->l2_handle[l1_index]);
-        tables->l2_handle[l1_index] = NULL;
-        tables->l2[l1_index] = NULL;
-    }
+    /*
+     * Keep an empty L2 table allocated. Releasing it here would require a
+     * completed SYSMMU TLB invalidation and proof that no walk is in flight.
+     * The owner reclaims all tables only after blocking the controller.
+     */
     return true;
 }
 
