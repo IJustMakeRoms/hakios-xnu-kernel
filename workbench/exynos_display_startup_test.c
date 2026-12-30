@@ -63,7 +63,7 @@ static struct exynos_display_startup_state good_state(void)
         .register_ownership_confirmed = true,
         .mmio_mapped = true,
         .power_session = &ready_power_session,
-        .smmu_attached = true,
+        .sysmmu_session = &(const struct exynos_sysmmu_v7_session){\n            .register_ownership_confirmed = true,\n            .page_table_staged = true,\n            .tables = { .l1 = (exynos_sysmmu_pte_t *)(uintptr_t)1 }\n        },
         .clock_session = &ready_clock_session,
         .dphy_session = &ready_dphy_session,
         .framebuffer_address = EXYNOS7904_FB_HANDOVER_BASE,
@@ -99,7 +99,7 @@ static void startup_is_fail_closed_test(void)
         bad.power_session = &inactive_power;
         assert(!exynos_display_startup_may_program(&bad));
     }
-    MUST_REFUSE(smmu_attached, false);
+    MUST_REFUSE(sysmmu_session, NULL);
     MUST_REFUSE(clock_session, NULL);
     MUST_REFUSE(dphy_session, NULL);
     MUST_REFUSE(framebuffer_length, 1u);
