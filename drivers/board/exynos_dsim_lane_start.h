@@ -55,10 +55,10 @@ exynos_t510_dsim_start_lanes(const struct exynos_dsim_pll_io *io)
     /* Never take over a live bootloader display link. */
     clk = regs->read32(regs->context, EXYNOS_DSIM_CLK_CTRL);
     pll_status = regs->read32(regs->context, EXYNOS_DSIM_LINK_STATUS3);
-    if ((clk & EXYNOS_DSIM_CLK_CTRL_TX_REQUEST_HSCLK) != 0u ||
-        (pll_status & EXYNOS_DSIM_LINK_STATUS3_PLL_STABLE) != 0u)
+    if ((clk & EXYNOS_DSIM_CLK_CTRL_TX_REQUEST_HSCLK) != 0u)
         return EXYNOS_DSIM_LANES_HANDOVER;
 
+    /* The PLL routine has just enabled and locked this controller's PLL. */
     if ((pll_status & EXYNOS_DSIM_LINK_STATUS3_PLL_STABLE) == 0u)
         return EXYNOS_DSIM_LANES_PLL_NOT_READY;
 
