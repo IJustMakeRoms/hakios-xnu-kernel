@@ -110,7 +110,32 @@ exynos_sysmmu_l2_small_page_physical(
     if (!physical || (entry & 3u) != EXYNOS_SYSMMU_L2_SMALL_PAGE_FLAG)
         return false;
 
-    *physical = (uint64_t)(entry & ~0x3FFu) <<
+    *physical = (uint64_t)(entry & ~0xFFu) <<
+                EXYNOS_SYSMMU_PTE_ADDRESS_SHIFT;
+    return true;
+}
+
+static inline bool
+exynos_sysmmu_make_l2_large_page(
+    uint64_t physical, exynos_sysmmu_pte_t *entry)
+{
+    if (!entry || !exynos_sysmmu_phys_encodable(physical) ||
+        (physical & (EXYNOS_SYSMMU_LARGE_PAGE_SIZE - 1u)) != 0u)
+        return false;
+
+    *entry = (exynos_sysmmu_pte_t)(physical >> EXYNOS_SYSMMU_PTE_ADDRESS_SHIFT) |
+             EXYNOS_SYSMMU_L2_LARGE_PAGE_FLAG;
+    return true;
+}
+
+static inline bool
+exynos_sysmmu_l2_large_page_physical(
+    exynos_sysmmu_pte_t entry, uint64_t *physical)
+{
+    if (!physical || (entry & 3u) != EXYNOS_SYSMMU_L2_LARGE_PAGE_FLAG)
+        return false;
+
+    *physical = (uint64_t)(entry & ~0xFFFu) <<
                 EXYNOS_SYSMMU_PTE_ADDRESS_SHIFT;
     return true;
 }
