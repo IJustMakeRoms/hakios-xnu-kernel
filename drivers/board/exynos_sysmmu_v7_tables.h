@@ -113,7 +113,7 @@ exynos_sysmmu_v7_map_page(struct exynos_sysmmu_v7_tables *tables,
     return true;
 }
 
-/* Remove one 4 KiB mapping; empty second-level tables are released. */
+/* Remove one 4 KiB mapping; retain empty L2 tables until controller shutdown. */
 static inline bool
 exynos_sysmmu_v7_unmap_page(struct exynos_sysmmu_v7_tables *tables,
     uint32_t iova)
