@@ -146,9 +146,10 @@ exynos_t510_dsim_configure_video(const struct exynos_dsim_io *io)
     io->write32(io->context, EXYNOS_DSIM_SYNC,
                 (EXYNOS_T510_VSW << 16) | EXYNOS_T510_HSW);
 
-    /* RGB888 transfers one 1200-pixel line per video-mode packet. */
+    /* Vendor formula: xres * yres / threshold; threshold equals xres. */
     io->write32(io->context, EXYNOS_DSIM_NUM_OF_TRANSFER,
-                EXYNOS_T510_PANEL_HEIGHT);
+                (EXYNOS_T510_PANEL_WIDTH * EXYNOS_T510_PANEL_HEIGHT) /
+                EXYNOS_T510_PANEL_WIDTH);
 
     return EXYNOS_DSIM_VIDEO_CONFIGURED;
 }
