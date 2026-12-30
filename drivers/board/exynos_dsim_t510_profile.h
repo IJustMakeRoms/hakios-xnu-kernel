@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define EXYNOS_T510_DSIM_LANES             4u
-#define EXYNOS_T510_DSIM_HS_CLOCK_MHZ      990u
+#define EXYNOS_T510_DSIM_HS_CLOCK_MHZ      991u
 #define EXYNOS_T510_DSIM_ESCAPE_REQUEST_MHZ 16u
 #define EXYNOS_T510_DSIM_REF_CLOCK_MHZ     26u
 
@@ -56,14 +56,41 @@ struct exynos_dsim_dphy_timing {
 };
 
 /*
- * Vendor dphy_timing[] entry for 990 MHz:
- * {990, 8, 43, 13, 9, 9, 15, 12, 7, 12}.
- * Vendor escape-clock divider resolves 123 MHz byte clock and 16 MHz
- * request to 15 MHz; b_dphyctl[15 - 7] is 0x177.
+ * Port of the vendor dsim_reg_get_dphy_timing() selection for this board.
+ * PMS arithmetic yields 991 MHz (integer MHz); the vendor table index is
+ * (1500 - 991) / 10 = 50, selecting its 1000 MHz row. The 990 MHz row has
+ * identical timing fields. The 123 MHz byte clock and requested 16 MHz
+ * escape clock resolve to divider 8 / actual 15 MHz; b_dphyctl[8] = 0x177.
  */
 static const struct exynos_dsim_dphy_timing exynos_t510_dphy_timing = {
-    990u, 8u, 43u, 13u, 9u, 9u, 15u, 12u, 7u, 12u, 0x177u
+    1000u, 8u, 43u, 13u, 9u, 9u, 15u, 12u, 7u, 12u, 0x177u
 };
+
+/* Exact bounded equivalent of the vendor escape-clock divider arithmetic. */
+static inline bool
+exynos_t510_dsim_escape_clock(uint32_t byte_clock_mhz,
+                             uint32_t requested_mhz,
+                             uint32_t *divider,
+                             uint32_t *actual_mhz)
+{
+    uint32_t div;
+
+    if (!divider || !actual_mhz || requested_mhz == 0u ||
+        byte_clock_mhz < requested_mhz)
+        return false;
+
+    div = byte_clock_mhz / requested_mhz;
+    if (div == 0u)
+        return false;
+    if ((byte_clock_mhz / div) > requested_mhz)
+        ++div;
+    if (div == 0u)
+        return false;
+
+    *divider = div;
+    *actual_mhz = byte_clock_mhz / div;
+    return *actual_mhz >= 7u && *actual_mhz <= 20u;
+}
 
 static inline bool
 exynos_t510_dsim_profile_valid(void)
@@ -76,8 +103,8 @@ exynos_t510_dsim_profile_valid(void)
            EXYNOS_T510_PANEL_WIDTH == 1200u &&
            EXYNOS_T510_PANEL_HEIGHT == 1920u &&
            EXYNOS_T510_PANEL_VIDEO_MODE == 1u &&
-           hs_clock >= 990u && hs_clock <= 1000u &&
-           exynos_t510_dphy_timing.hs_clock_mhz == 990u;
+           hs_clock == EXYNOS_T510_DSIM_HS_CLOCK_MHZ &&
+           exynos_t510_dphy_timing.hs_clock_mhz == 1000u;
 }
 
 #endif /* HAKIOS_EXYNOS_DSIM_T510_PROFILE_H */
