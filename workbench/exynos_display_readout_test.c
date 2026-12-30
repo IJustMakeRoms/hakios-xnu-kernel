@@ -101,6 +101,7 @@ static void snapshot_reads_only_verified_status_registers(void)
     assert(!snapshot.dphy_clock_ulps);
     assert(snapshot.dphy_data_ulps_state == 3u);
     assert(snapshot.dphy_data_stop_state == 0x0fu);
+    assert(!exynos_display_dsim_lp_command_ready(&snapshot));
     assert(snapshot.dphy_isolation_bypassed);
 }
 
@@ -165,12 +166,37 @@ static void malformed_arguments_are_refused(void)
            EXYNOS_DISPLAY_READOUT_BAD_ARGUMENT);
 }
 
+
+static void lp_command_readiness_requires_all_four_lanes(void)
+{
+    struct exynos_display_readout_snapshot snapshot = { 0 };
+
+    snapshot.dsim_pll_stable = true;
+    snapshot.dphy_clock_stop_state = true;
+    snapshot.dphy_data_stop_state = 0x0fu;
+    snapshot.dphy_data_ulps_state = 0u;
+    assert(exynos_display_dsim_lp_command_ready(&snapshot));
+
+    snapshot.dphy_data_stop_state = 0x07u;
+    assert(!exynos_display_dsim_lp_command_ready(&snapshot));
+    snapshot.dphy_data_stop_state = 0x0fu;
+    snapshot.dphy_data_ulps_state = 0x01u;
+    assert(!exynos_display_dsim_lp_command_ready(&snapshot));
+    snapshot.dphy_data_ulps_state = 0u;
+    snapshot.dphy_clock_ulps = true;
+    assert(!exynos_display_dsim_lp_command_ready(&snapshot));
+    snapshot.dphy_clock_ulps = false;
+    snapshot.dsim_pll_stable = false;
+    assert(!exynos_display_dsim_lp_command_ready(&snapshot));
+}
+
 int main(void)
 {
     snapshot_reads_only_verified_status_registers();
     access_requires_every_lease_and_ownership();
     failed_read_does_not_publish_partial_snapshot();
     malformed_arguments_are_refused();
-    puts("SM-T510 read-only display status: 4 scenarios passed");
+    lp_command_readiness_requires_all_four_lanes();
+    puts("SM-T510 read-only display status: 5 scenarios passed");
     return 0;
 }
