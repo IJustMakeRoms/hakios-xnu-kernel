@@ -13,6 +13,7 @@
 #include "exynos_display_clock_provider.h"
 #include "exynos_dphy_provider.h"
 #include "exynos_display_mode.h"
+#include "exynos_sysmmu_v7_session.h"
 
 struct exynos_display_startup_state {
     bool matching_board;
@@ -20,7 +21,7 @@ struct exynos_display_startup_state {
     bool register_ownership_confirmed;
     bool mmio_mapped;
     const struct exynos_display_power_session *power_session;
-    bool smmu_attached;
+    const struct exynos_sysmmu_v7_session *sysmmu_session;
     const struct exynos_display_clock_session *clock_session;
     const struct exynos_dphy_session *dphy_session;
     uint64_t framebuffer_address;
@@ -37,7 +38,7 @@ exynos_display_startup_may_program(
         !state->register_ownership_confirmed ||
         !state->mmio_mapped ||
         !exynos_display_power_session_ready(state->power_session) ||
-        !state->smmu_attached)
+        !exynos_sysmmu_v7_session_ready(state->sysmmu_session))
         return false;
 
     if (!exynos_display_clock_session_ready(state->clock_session))
