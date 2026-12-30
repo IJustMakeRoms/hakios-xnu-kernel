@@ -48,7 +48,7 @@ static void clock_dependency_test(void)
 
 static struct exynos_display_startup_state good_state(void)
 {
-    static const struct exynos_display_clock_session ready_clock_session = {
+    static const struct exynos_sysmmu_v7_session ready_sysmmu_session = {\n        .register_ownership_confirmed = true,\n        .page_table_staged = true,\n        .tables = { .l1 = (exynos_sysmmu_pte_t *)(uintptr_t)1 }\n    };\n    static const struct exynos_display_clock_session ready_clock_session = {
         EXYNOS_DISPLAY_CLK_REQUIRED, true
     };
     static const struct exynos_display_power_session ready_power_session = {
@@ -63,7 +63,7 @@ static struct exynos_display_startup_state good_state(void)
         .register_ownership_confirmed = true,
         .mmio_mapped = true,
         .power_session = &ready_power_session,
-        .sysmmu_session = &(const struct exynos_sysmmu_v7_session){\n            .register_ownership_confirmed = true,\n            .page_table_staged = true,\n            .tables = { .l1 = (exynos_sysmmu_pte_t *)(uintptr_t)1 }\n        },
+        .sysmmu_session = &ready_sysmmu_session,
         .clock_session = &ready_clock_session,
         .dphy_session = &ready_dphy_session,
         .framebuffer_address = EXYNOS7904_FB_HANDOVER_BASE,
