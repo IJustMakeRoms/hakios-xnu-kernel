@@ -28,6 +28,11 @@
 
 #define EXYNOS_IDMA_IMG_FORMAT_SHIFT       11u
 #define EXYNOS_IDMA_IMG_FORMAT_MASK        (0x1fu << EXYNOS_IDMA_IMG_FORMAT_SHIFT)
+#define EXYNOS_IDMA_IN_FLIP_MASK           (0x3u << 8)
+#define EXYNOS_IDMA_AFBC_ENABLE            (1u << 7)
+#define EXYNOS_IDMA_AFBC_TIMEOUT_ENABLE    (1u << 6)
+#define EXYNOS_IDMA_CHROMA_STRIDE_SELECT   (1u << 4)
+#define EXYNOS_IDMA_BLOCK_ENABLE           (1u << 3)
 #define EXYNOS_IDMA_IMG_FORMAT_ARGB8888    0u
 #define EXYNOS_IDMA_IMG_FORMAT_ABGR8888    1u
 #define EXYNOS_IDMA_IMG_FORMAT_RGBA8888    2u
@@ -120,7 +125,13 @@ exynos_t510_idma_g0_configure_framebuffer(
 
     /* Match Samsung dma_reg_set_img_format() without clobbering other bits. */
     in_con = io->read32(io->context, EXYNOS_IDMA_IN_CON);
-    in_con &= ~EXYNOS_IDMA_IMG_FORMAT_MASK;
+    /* Force the simple linear RGB path; do not inherit AFBC/block/flip state. */
+    in_con &= ~(EXYNOS_IDMA_IMG_FORMAT_MASK |
+                EXYNOS_IDMA_IN_FLIP_MASK |
+                EXYNOS_IDMA_AFBC_ENABLE |
+                EXYNOS_IDMA_AFBC_TIMEOUT_ENABLE |
+                EXYNOS_IDMA_CHROMA_STRIDE_SELECT |
+                EXYNOS_IDMA_BLOCK_ENABLE);
     in_con |= (fb->format << EXYNOS_IDMA_IMG_FORMAT_SHIFT) &
               EXYNOS_IDMA_IMG_FORMAT_MASK;
     io->write32(io->context, EXYNOS_IDMA_IN_CON, in_con);
