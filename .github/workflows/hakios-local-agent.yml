@@ -1,8 +1,8 @@
 name: HakiOS local-model coding agent
 
 on:
-  issues:
-    types: [labeled]
+  schedule:
+    - cron: '0 18 * * *'
   workflow_dispatch:
     inputs:
       task:
@@ -46,7 +46,7 @@ jobs:
           if os.environ["EVENT_NAME"] == "workflow_dispatch":
               task = os.environ.get("MANUAL_TASK", "")
           else:
-              task = "# " + os.environ.get("ISSUE_TITLE", "HakiOS task") + "\n\n" + os.environ.get("TASK_FROM_ISSUE", "")
+              task = "Continue the next highest-priority real SM-T510 display-driver integration step. Inspect the current code and exact device/vendor sources first; implement only what is supported by evidence, add host tests, and stop rather than guess about panel identity or hardware registers."
           guardrails = """
           
           Repository task rules:
