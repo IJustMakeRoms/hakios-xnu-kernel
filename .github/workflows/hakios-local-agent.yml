@@ -21,7 +21,6 @@ concurrency:
 
 jobs:
   code:
-    # Issue tasks run only when the repository owner applies the trigger label.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' &&
@@ -37,17 +36,17 @@ jobs:
 
       - name: Prepare task
         env:
-          TASK_FROM_ISSUE: ${{ github.event.issue.body }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          MANUAL_TASK: ${{ inputs.task }}
-          EVENT_NAME: ${{ github.event_name }}
+          TASK_FROM_ISSUE: \${{ github.event.issue.body }}
+          ISSUE_TITLE: \${{ github.event.issue.title }}
+          MANUAL_TASK: \${{ inputs.task }}
+          EVENT_NAME: \${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import os
           if os.environ["EVENT_NAME"] == "workflow_dispatch":
               task = os.environ.get("MANUAL_TASK", "")
           else:
-              task = "# " + os.environ.get("ISSUE_TITLE", "HakiOS task") + "\\n\\n" + os.environ.get("TASK_FROM_ISSUE", "")
+              task = "# " + os.environ.get("ISSUE_TITLE", "HakiOS task") + "\n\n" + os.environ.get("TASK_FROM_ISSUE", "")
           guardrails = """
           
           Repository task rules:
@@ -62,7 +61,7 @@ jobs:
           - If a required fact or safe implementation path is unknown, stop and explain the blocker instead of guessing.
           """
           with open("/tmp/hakios-task.md", "w", encoding="utf-8") as f:
-              f.write(task + "\\n" + guardrails)
+              f.write(task + "\n" + guardrails)
           if not task.strip():
               raise SystemExit("No task was supplied.")
           PY
@@ -81,14 +80,14 @@ jobs:
 
       - name: Run coding agent
         run: |
-          /tmp/aider-venv/bin/aider --model ollama_chat/qwen2.5-coder:3b \\
-            --yes --no-auto-commits \\
+          /tmp/aider-venv/bin/aider --model ollama_chat/qwen2.5-coder:3b \
+            --yes --no-auto-commits \
             --message-file /tmp/hakios-task.md
 
       - name: Open review pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: \${{ secrets.GITHUB_TOKEN }}
           base: common
           branch: automation/hakios-local-agent
           delete-branch: true
