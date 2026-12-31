@@ -1,0 +1,101 @@
+name: HakiOS local-model coding agent
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "A focused HakiOS coding task"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+concurrency:
+  group: hakios-coding-agent
+  cancel-in-progress: false
+
+jobs:
+  code:
+    # Issue tasks run only when the repository owner applies the trigger label.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' &&
+       github.event.label.name == 'hakios-agent' &&
+       github.event.sender.login == github.repository_owner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: common
+          fetch-depth: 0
+
+      - name: Prepare task
+        env:
+          TASK_FROM_ISSUE: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          MANUAL_TASK: ${{ inputs.task }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          if os.environ["EVENT_NAME"] == "workflow_dispatch":
+              task = os.environ.get("MANUAL_TASK", "")
+          else:
+              task = "# " + os.environ.get("ISSUE_TITLE", "HakiOS task") + "\n\n" + os.environ.get("TASK_FROM_ISSUE", "")
+          guardrails = """
+          
+          Repository task rules:
+          - Work only on concrete HakiOS kernel/device implementation.
+          - Inspect existing code and nearby conventions before editing.
+          - Prefer the closest real Exynos 7904 / SM-T510 implementation.
+          - Do not invent hardware facts, panel IDs, register offsets, or successful test results.
+          - Do not flash devices, change partitions, or add destructive device commands.
+          - Do not edit documentation alone, add mock drivers, or claim hardware support without evidence.
+          - Keep changes focused; add or update host tests where practical.
+          - Run the relevant available checks and report exact commands and outcomes.
+          - If a required fact or safe implementation path is unknown, stop and explain the blocker instead of guessing.
+          """
+          with open("/tmp/hakios-task.md", "w", encoding="utf-8") as f:
+              f.write(task + "\n" + guardrails)
+          if not task.strip():
+              raise SystemExit("No task was supplied.")
+          PY
+
+      - name: Install Ollama and local coding model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > /tmp/ollama.log 2>&1 &)
+          for attempt in $(seq 1 30); do
+            if ollama list >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          ollama pull qwen2.5-coder:3b
+          python3 -m pip install --user aider-chat
+
+      - name: Run coding agent
+        env:
+          PATH: /home/runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+        run: |
+          aider --model ollama_chat/qwen2.5-coder:3b \
+            --yes --no-auto-commits \
+            --message-file /tmp/hakios-task.md
+
+      - name: Open review pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: common
+          branch: automation/hakios-local-agent
+          delete-branch: true
+          title: "HakiOS: automated implementation proposal"
+          body: |
+            Automated proposal created by the repository's local-model coding workflow.
+            
+            Review every change and CI result before merging. The local model may make mistakes.
+            No device flashing or hardware validation is performed by this workflow.
