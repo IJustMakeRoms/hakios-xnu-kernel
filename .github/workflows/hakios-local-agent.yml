@@ -21,11 +21,6 @@ concurrency:
 
 jobs:
   code:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' &&
-       github.event.label.name == 'hakios-agent' &&
-       github.event.sender.login == github.repository_owner)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -36,10 +31,8 @@ jobs:
 
       - name: Prepare task
         env:
-          TASK_FROM_ISSUE: \${{ github.event.issue.body }}
-          ISSUE_TITLE: \${{ github.event.issue.title }}
-          MANUAL_TASK: \${{ inputs.task }}
-          EVENT_NAME: \${{ github.event_name }}
+          MANUAL_TASK: ${{ inputs.task }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import os
@@ -87,7 +80,7 @@ jobs:
       - name: Open review pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          token: \${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           base: common
           branch: automation/hakios-local-agent
           delete-branch: true
