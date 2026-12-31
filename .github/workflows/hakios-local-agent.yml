@@ -47,7 +47,7 @@ jobs:
           if os.environ["EVENT_NAME"] == "workflow_dispatch":
               task = os.environ.get("MANUAL_TASK", "")
           else:
-              task = "# " + os.environ.get("ISSUE_TITLE", "HakiOS task") + "\n\n" + os.environ.get("TASK_FROM_ISSUE", "")
+              task = "# " + os.environ.get("ISSUE_TITLE", "HakiOS task") + "\\n\\n" + os.environ.get("TASK_FROM_ISSUE", "")
           guardrails = """
           
           Repository task rules:
@@ -62,7 +62,7 @@ jobs:
           - If a required fact or safe implementation path is unknown, stop and explain the blocker instead of guessing.
           """
           with open("/tmp/hakios-task.md", "w", encoding="utf-8") as f:
-              f.write(task + "\n" + guardrails)
+              f.write(task + "\\n" + guardrails)
           if not task.strip():
               raise SystemExit("No task was supplied.")
           PY
@@ -76,14 +76,13 @@ jobs:
             sleep 2
           done
           ollama pull qwen2.5-coder:3b
-          python3 -m pip install --user aider-chat
+          python3 -m venv /tmp/aider-venv
+          /tmp/aider-venv/bin/pip install aider-chat
 
       - name: Run coding agent
-        env:
-          PATH: /home/runner/.local/bin:/usr/local/bin:/usr/bin:/bin
         run: |
-          aider --model ollama_chat/qwen2.5-coder:3b \
-            --yes --no-auto-commits \
+          /tmp/aider-venv/bin/aider --model ollama_chat/qwen2.5-coder:3b \\
+            --yes --no-auto-commits \\
             --message-file /tmp/hakios-task.md
 
       - name: Open review pull request
