@@ -181,9 +181,9 @@ static void register_transport_adapter_encodes_only_supported_packet(void)
            EXYNOS_DSIM_DCS_OK);
     assert(regs.writes == 1u);
     assert(regs.last_offset == EXYNOS_DSIM_PKTHDR);
-    assert(regs.last_value == ((uint32_t)0x05u << 16) |
-                              ((uint32_t)0xB0u << 8) |
-                              EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM);
+    assert(regs.last_value == (((uint32_t)0x05u << 16) |
+                               ((uint32_t)0xB0u << 8) |
+                               EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM));
 
     assert(exynos_dsim_dcs_write(&dcs, &authority, command_only,
                                  sizeof(command_only)) ==
