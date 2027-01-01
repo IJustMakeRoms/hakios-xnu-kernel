@@ -133,6 +133,8 @@ struct fake_dsim_registers {
     uint32_t last_offset;
     uint32_t last_value;
     unsigned int writes;
+    unsigned int payload_writes;
+    uint32_t last_payload;
 };
 
 static uint32_t fake_read32(void *context, uint32_t offset)
@@ -153,12 +155,17 @@ static void fake_write32(void *context, uint32_t offset, uint32_t value)
     regs->last_offset = offset;
     regs->last_value = value;
     regs->writes++;
+    if (offset == EXYNOS_DSIM_PAYLOAD) {
+        regs->payload_writes++;
+        regs->last_payload = value;
+    }
 }
 
 static void register_transport_adapter_encodes_only_supported_packet(void)
 {
     struct fake_dsim_registers regs = {
-        0u, EXYNOS_DSIM_FIFO_EMPTY_PH, 0u, 0u, 0u
+        0u, EXYNOS_DSIM_FIFO_EMPTY_PH | EXYNOS_DSIM_FIFO_EMPTY_PL,
+        0u, 0u, 0u, 0u, 0u
     };
     const struct exynos_dsim_io transport = {
         &regs, fake_read32, fake_write32
@@ -173,7 +180,8 @@ static void register_transport_adapter_encodes_only_supported_packet(void)
     };
     const uint8_t short_with_parameter[] = { 0xB0u, 0x05u };
     const uint8_t command_only[] = { 0x11u };
-    const uint8_t long_payload[] = { 0xB0u, 0x01u, 0x02u };
+    const uint8_t long_payload[] = { 0xB0u, 0x01u, 0x02u, 0x03u, 0x04u };
+    const uint8_t oversized[EXYNOS_DSIM_LONG_WRITE_MAX + 1u] = { 0u };
 
     assert(exynos_dsim_dcs_write(&dcs, &authority,
                                  short_with_parameter,
@@ -187,18 +195,29 @@ static void register_transport_adapter_encodes_only_supported_packet(void)
 
     assert(exynos_dsim_dcs_write(&dcs, &authority, command_only,
                                  sizeof(command_only)) ==
-           EXYNOS_DSIM_DCS_WRITE_FAILED);
+           EXYNOS_DSIM_DCS_OK);
+    assert(regs.last_offset == EXYNOS_DSIM_PKTHDR);
+    assert(regs.last_value == (((uint32_t)0x11u << 8) |
+                               EXYNOS_DSIM_DCS_SHORT_WRITE));
+
     assert(exynos_dsim_dcs_write(&dcs, &authority, long_payload,
                                  sizeof(long_payload)) ==
+           EXYNOS_DSIM_DCS_OK);
+    assert(regs.payload_writes == 2u);
+    assert(regs.last_payload == 0x00000403u);
+    assert(regs.last_offset == EXYNOS_DSIM_PKTHDR);
+    assert(regs.last_value == (((uint32_t)5u << 8) |
+                               EXYNOS_DSIM_DCS_LONG_WRITE));
+    assert(exynos_dsim_dcs_write(&dcs, &authority, oversized,
+                                 sizeof(oversized)) ==
            EXYNOS_DSIM_DCS_WRITE_FAILED);
-    assert(regs.writes == 1u);
 
     regs.intsrc = EXYNOS_DSIM_INT_BTA_TIMEOUT;
     assert(exynos_dsim_dcs_write(&dcs, &authority,
                                  short_with_parameter,
                                  sizeof(short_with_parameter)) ==
            EXYNOS_DSIM_DCS_WRITE_FAILED);
-    assert(regs.writes == 1u);
+    assert(regs.last_offset == EXYNOS_DSIM_PKTHDR);
 }
 
 int main(void)
