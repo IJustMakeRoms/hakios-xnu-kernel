@@ -20,6 +20,8 @@
 #define EXYNOS_DSIM_INTSRC        0x50u
 #define EXYNOS_DSIM_PKTHDR        0x58u
 #define EXYNOS_DSIM_FIFOCTRL      0x68u
+#define EXYNOS_DSIM_CMD_CONFIG    0x80u
+#define EXYNOS_DSIM_PACKET_GO_EN  (1u << 16)
 #define EXYNOS_DSIM_FIFO_EMPTY_PH (1u << 10)
 /* Sticky DSIM faults reported by the vendor register block. */
 #define EXYNOS_DSIM_INT_PH_FIFO_OVERFLOW (1u << 27)
@@ -151,8 +153,24 @@ exynos_dsim_write_dcs_packet(
 
     if (exynos_dsim_transport_error(io))
         return false;
-    io->write32(io->context, EXYNOS_DSIM_PKTHDR, header);
-    return true;
+
+    /*
+     * Match Samsung's dsim_write_data() ordering: arm packet-go before
+     * placing the packet header, then disarm it after the header write.
+     * Preserve unrelated CMD_CONFIG bits because the register is shared.
+     */
+    {
+        uint32_t command_config =
+            io->read32(io->context, EXYNOS_DSIM_CMD_CONFIG);
+
+        io->write32(io->context, EXYNOS_DSIM_CMD_CONFIG,
+                    command_config | EXYNOS_DSIM_PACKET_GO_EN);
+        io->write32(io->context, EXYNOS_DSIM_PKTHDR, header);
+        io->write32(io->context, EXYNOS_DSIM_CMD_CONFIG,
+                    command_config & ~EXYNOS_DSIM_PACKET_GO_EN);
+    }
+
+    return !exynos_dsim_transport_error(io);
 }
 
 /* Compatibility helper retained for the existing panel table sequencer. */
