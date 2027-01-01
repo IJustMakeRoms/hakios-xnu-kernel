@@ -13,6 +13,7 @@
 #define HAKIOS_EXYNOS_DSIM_TRANSPORT_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "exynos_hx8279d_commands.h"
 
@@ -99,6 +100,26 @@ exynos_dsim_write_dcs_short(
     io->write32(io->context, EXYNOS_DSIM_PKTHDR, header);
 
     return true;
+}
+
+/*
+ * Adapter for exynos_dsim_dcs_io.write_packet. The transport primitive
+ * currently supports only the two-byte DCS short-write-with-parameter form.
+ * Long writes and command-only writes must not be silently misencoded.
+ */
+static inline bool
+exynos_dsim_dcs_write_packet(void *context, uint8_t data_type,
+                             const uint8_t *payload,
+                             size_t payload_length)
+{
+    const struct exynos_dsim_io *io = context;
+
+    if (!exynos_dsim_io_valid(io) || !payload ||
+        data_type != EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM ||
+        payload_length != 2u)
+        return false;
+
+    return exynos_dsim_write_dcs_short(io, payload[0], payload[1]);
 }
 
 static inline bool
