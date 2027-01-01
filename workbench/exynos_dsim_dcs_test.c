@@ -213,7 +213,7 @@ static void register_transport_adapter_encodes_only_supported_packet(void)
                                  sizeof(command_only)) ==
            EXYNOS_DSIM_DCS_OK);
     assert(regs.offsets[4] == EXYNOS_DSIM_PKTHDR);
-    assert(regs.last_value == (((uint32_t)0x11u << 8) |
+    assert(regs.values[4] == (((uint32_t)0x11u << 8) |
                                EXYNOS_DSIM_DCS_SHORT_WRITE));
 
     assert(exynos_dsim_dcs_write(&dcs, &authority, long_payload,
@@ -221,8 +221,8 @@ static void register_transport_adapter_encodes_only_supported_packet(void)
            EXYNOS_DSIM_DCS_OK);
     assert(regs.payload_writes == 2u);
     assert(regs.last_payload == 0x00000403u);
-    assert(regs.offsets[7] == EXYNOS_DSIM_PKTHDR);
-    assert(regs.last_value == (((uint32_t)5u << 8) |
+    assert(regs.offsets[9] == EXYNOS_DSIM_PKTHDR);
+    assert(regs.values[9] == (((uint32_t)5u << 8) |
                                EXYNOS_DSIM_DCS_LONG_WRITE));
     assert(exynos_dsim_dcs_write(&dcs, &authority, oversized,
                                  sizeof(oversized)) ==
