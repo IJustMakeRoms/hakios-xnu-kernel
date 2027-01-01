@@ -31,8 +31,13 @@
     (EXYNOS_DSIM_INT_PH_FIFO_OVERFLOW | EXYNOS_DSIM_INT_INVALID_SFR | \
      EXYNOS_DSIM_INT_ABNORMAL_CMD | EXYNOS_DSIM_INT_LPRX_TIMEOUT | \
      EXYNOS_DSIM_INT_BTA_TIMEOUT)
+#define EXYNOS_DSIM_DCS_SHORT_WRITE       0x05u
 #define EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM 0x15u
-#define EXYNOS_DSIM_POLL_LIMIT   100000u
+#define EXYNOS_DSIM_DCS_LONG_WRITE        0x39u
+#define EXYNOS_DSIM_PAYLOAD               0x5cu
+#define EXYNOS_DSIM_FIFO_EMPTY_PL         (1u << 8)
+#define EXYNOS_DSIM_LONG_WRITE_MAX        2048u
+#define EXYNOS_DSIM_POLL_LIMIT            100000u
 
 struct exynos_dsim_io {
     void *context;
@@ -48,7 +53,7 @@ exynos_dsim_io_valid(const struct exynos_dsim_io *io)
 
 /*
  * Do not clear sticky status here: interrupt status is write-one-to-clear,
- * and ownership of interrupt acknowledgement belongs to the DSIM controller.
+ * and interrupt acknowledgement belongs to the DSIM controller owner.
  */
 static inline bool
 exynos_dsim_transport_error(const struct exynos_dsim_io *io)
@@ -58,9 +63,8 @@ exynos_dsim_transport_error(const struct exynos_dsim_io *io)
             EXYNOS_DSIM_TRANSPORT_ERROR_MASK) != 0u;
 }
 
-/* Wait until the packet-header FIFO reports empty, aborting on DSIM faults. */
 static inline bool
-exynos_dsim_wait_header_empty(const struct exynos_dsim_io *io)
+exynos_dsim_wait_fifo_bit(const struct exynos_dsim_io *io, uint32_t bit)
 {
     uint32_t i;
 
@@ -70,56 +74,109 @@ exynos_dsim_wait_header_empty(const struct exynos_dsim_io *io)
     for (i = 0; i < EXYNOS_DSIM_POLL_LIMIT; ++i) {
         if (exynos_dsim_transport_error(io))
             return false;
-        if (io->read32(io->context, EXYNOS_DSIM_FIFOCTRL) &
-            EXYNOS_DSIM_FIFO_EMPTY_PH)
+        if (io->read32(io->context, EXYNOS_DSIM_FIFOCTRL) & bit)
             return !exynos_dsim_transport_error(io);
     }
     return false;
 }
 
+static inline bool
+exynos_dsim_wait_header_empty(const struct exynos_dsim_io *io)
+{
+    return exynos_dsim_wait_fifo_bit(io, EXYNOS_DSIM_FIFO_EMPTY_PH);
+}
+
+static inline bool
+exynos_dsim_wait_payload_empty(const struct exynos_dsim_io *io)
+{
+    return exynos_dsim_wait_fifo_bit(io, EXYNOS_DSIM_FIFO_EMPTY_PL);
+}
+
 /*
- * Send one DCS short-write-with-parameter packet (data type 0x15).
- * This only queues the packet; it does not start/configure the DSIM link.
+ * Samsung Exynos 7885 DSIM packet layout: short packet parameters occupy
+ * PKTHDR[23:8]; long packet payload is written little-endian to PAYLOAD
+ * in 32-bit words, followed by a header containing the word count.
+ * This queues packets only. It never starts or reconfigures the DSIM link.
  */
+static inline bool
+exynos_dsim_write_dcs_packet(
+    const struct exynos_dsim_io *io, uint8_t data_type,
+    const uint8_t *payload, size_t payload_length)
+{
+    uint32_t header;
+    size_t i;
+
+    if (!exynos_dsim_io_valid(io) || !payload || payload_length == 0u ||
+        exynos_dsim_transport_error(io))
+        return false;
+
+    if (data_type == EXYNOS_DSIM_DCS_SHORT_WRITE) {
+        if (payload_length != 1u)
+            return false;
+        if (!exynos_dsim_wait_header_empty(io))
+            return false;
+        header = ((uint32_t)payload[0] << 8) |
+                 EXYNOS_DSIM_DCS_SHORT_WRITE;
+    } else if (data_type == EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM) {
+        if (payload_length != 2u)
+            return false;
+        if (!exynos_dsim_wait_header_empty(io))
+            return false;
+        header = ((uint32_t)payload[1] << 16) |
+                 ((uint32_t)payload[0] << 8) |
+                 EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM;
+    } else if (data_type == EXYNOS_DSIM_DCS_LONG_WRITE) {
+        if (payload_length < 2u ||
+            payload_length > EXYNOS_DSIM_LONG_WRITE_MAX)
+            return false;
+        if (!exynos_dsim_wait_payload_empty(io) ||
+            !exynos_dsim_wait_header_empty(io))
+            return false;
+
+        for (i = 0u; i < payload_length; i += 4u) {
+            uint32_t word = 0u;
+            size_t j;
+
+            for (j = 0u; j < 4u && i + j < payload_length; ++j)
+                word |= (uint32_t)payload[i + j] << (j * 8u);
+            io->write32(io->context, EXYNOS_DSIM_PAYLOAD, word);
+        }
+
+        header = ((uint32_t)(payload_length & 0xffu) << 8) |
+                 ((uint32_t)((payload_length >> 8) & 0xffu) << 16) |
+                 EXYNOS_DSIM_DCS_LONG_WRITE;
+    } else {
+        return false;
+    }
+
+    if (exynos_dsim_transport_error(io))
+        return false;
+    io->write32(io->context, EXYNOS_DSIM_PKTHDR, header);
+    return true;
+}
+
+/* Compatibility helper retained for the existing panel table sequencer. */
 static inline bool
 exynos_dsim_write_dcs_short(
     const struct exynos_dsim_io *io, uint8_t command, uint8_t parameter)
 {
-    uint32_t header;
+    const uint8_t payload[2] = { command, parameter };
 
-    if (!exynos_dsim_io_valid(io) || command == 0u ||
-        exynos_dsim_transport_error(io))
-        return false;
-
-    if (!exynos_dsim_wait_header_empty(io))
-        return false;
-
-    header = ((uint32_t)parameter << 16) |
-             ((uint32_t)command << 8) |
-             EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM;
-    io->write32(io->context, EXYNOS_DSIM_PKTHDR, header);
-
-    return true;
+    return command != 0u &&
+           exynos_dsim_write_dcs_packet(
+               io, EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM,
+               payload, sizeof(payload));
 }
 
-/*
- * Adapter for exynos_dsim_dcs_io.write_packet. The transport primitive
- * currently supports only the two-byte DCS short-write-with-parameter form.
- * Long writes and command-only writes must not be silently misencoded.
- */
+/* Adapter for exynos_dsim_dcs_io.write_packet. */
 static inline bool
 exynos_dsim_dcs_write_packet(void *context, uint8_t data_type,
                              const uint8_t *payload,
                              size_t payload_length)
 {
-    const struct exynos_dsim_io *io = context;
-
-    if (!exynos_dsim_io_valid(io) || !payload ||
-        data_type != EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM ||
-        payload_length != 2u)
-        return false;
-
-    return exynos_dsim_write_dcs_short(io, payload[0], payload[1]);
+    return exynos_dsim_write_dcs_packet(
+        (const struct exynos_dsim_io *)context, data_type,
+        payload, payload_length);
 }
 
 static inline bool
