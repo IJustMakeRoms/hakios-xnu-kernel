@@ -116,7 +116,7 @@ HAKIOS_STATIC_ASSERT(offsetof(struct hakios_x86_boot_args, command_line) == 8,
     "XNU boot_args CommandLine offset changed");
 HAKIOS_STATIC_ASSERT(offsetof(struct hakios_x86_boot_args, memory_map) == 1032,
     "XNU boot_args MemoryMap offset changed");
-HAKIOS_STATIC_ASSERT(offsetof(struct hakios_x86_boot_args, kernel_address) == 1096,
+HAKIOS_STATIC_ASSERT(offsetof(struct hakios_x86_boot_args, kernel_address) == 1080,
     "XNU boot_args kaddr offset changed");
 HAKIOS_STATIC_ASSERT(sizeof(struct hakios_x86_boot_args) == 4096,
     "XNU x86 boot_args must remain exactly one page");
