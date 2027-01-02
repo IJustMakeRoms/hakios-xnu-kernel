@@ -204,10 +204,10 @@ static void register_transport_adapter_encodes_only_supported_packet(void)
     assert(regs.offsets[1] == EXYNOS_DSIM_PKTHDR);
     assert(regs.offsets[2] == EXYNOS_DSIM_CMD_CONFIG);
     assert((regs.values[2] & EXYNOS_DSIM_PACKET_GO_EN) == 0u);
-    assert(regs.last_offset == EXYNOS_DSIM_CMD_CONFIG);
-    assert(regs.last_value == (((uint32_t)0x05u << 16) |
-                               ((uint32_t)0xB0u << 8) |
-                               EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM));
+    assert(regs.offsets[1] == EXYNOS_DSIM_PKTHDR);
+    assert(regs.values[1] == (((uint32_t)0x05u << 16) |
+                              ((uint32_t)0xB0u << 8) |
+                              EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM));
 
     assert(exynos_dsim_dcs_write(&dcs, &authority, command_only,
                                  sizeof(command_only)) ==
