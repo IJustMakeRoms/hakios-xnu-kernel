@@ -4,8 +4,10 @@
 mainmenu "HakiOS kernel configuration"
 
 config HAKIOS_ARCH_ARM64
-	bool
+	bool "Include ARM64 tablet architecture configuration"
 	default y
+	help
+	  Enable the ARM64-specific HakiOS configuration. The x86-64 PC fragment disables it.
 
 if HAKIOS_ARCH_ARM64
 	source "arch/arm64/Kconfig"
