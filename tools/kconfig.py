@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FRAGMENTS = ROOT / 'arch/arm64/configs/kconfig'
+FRAGMENTS = ROOT / 'arch' / os.environ.get('XNU_ARCH', 'arm64') / 'configs/kconfig'
 TOP_KCONFIG = 'Kconfig'
 
 
@@ -400,10 +400,11 @@ def fragment_path(name, root=ROOT):
     path = Path(name)
     if path.is_file():
         return path
-    for candidate in (root / 'arch/arm64/configs/kconfig' / name, root / 'arch/arm64/configs/kconfig' / f'{name}.config'):
+    fragments = root / 'arch' / os.environ.get('XNU_ARCH', 'arm64') / 'configs/kconfig'
+    for candidate in (fragments / name, fragments / f'{name}.config'):
         if candidate.is_file():
             return candidate
-    raise KconfigError(f'no fragment {name} (arch/arm64/configs/kconfig/: {", ".join(sorted(p.stem for p in (root / "arch/arm64/configs/kconfig").glob("*.config")))})')
+    raise KconfigError(f'no fragment {name} ({fragments}/: {", ".join(sorted(p.stem for p in fragments.glob("*.config")))})')
 
 
 def configuration(kconfig, fragments, root=ROOT):
