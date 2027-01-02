@@ -3,7 +3,6 @@
 . "$HAKIOS/build.config.common"
 
 export ARCH_CONFIG=${ARCH_CONFIG:-X86_64}
-export MACHINE_CONFIG=${MACHINE_CONFIG:-X86_64}
 export XNU_ARCH=${XNU_ARCH:-x86_64}
 
 # The ARM64 Kconfig fragments describe tablet and ARM emulator hardware; do not load them
