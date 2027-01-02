@@ -8,4 +8,4 @@ export XNU_ARCH=${XNU_ARCH:-x86_64}
 
 # The ARM64 Kconfig fragments describe tablet and ARM emulator hardware; do not load them
 # into an Intel kernel build.
-export KCONFIG_FRAGMENTS=${KCONFIG_FRAGMENTS:-}
+export KCONFIG_FRAGMENTS=${KCONFIG_FRAGMENTS:-pc}
