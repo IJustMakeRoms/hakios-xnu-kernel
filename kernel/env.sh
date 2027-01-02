@@ -32,12 +32,18 @@ export PATH=$XNUDEPS/host/bin:$PATH
 export XNU_SDK_PATH=$XNUDEPS/sdk/iPhoneOS16.5.xnu.sdk
 export XNU_SDK_VERSION
 export XNU_PLATFORM_PATH=$XNUDEPS/sdk/Platforms/iPhoneOS.platform
-# (XNU_ARCH: arm64, without pointer authentication, from the build's configuration)
+# Architecture-specific compiler flags. The tablet target tunes for ARMv8.2;
+# the PC target uses a conservative x86-64 baseline for VirtualBox compatibility.
 export XNU_ARCH
-# The phones' cores are ARMv8.2, with its atomics (LSE): the kernel is built for that (kernel/host/xnu-clang adds these to
-# the kernel's compiles alone). XNU looks for Apple clang's __ARM_ARCH_8_2__, which upstream clang does not define, to use
-# CAS rather than exclusive pairs -- the Edge scheduler (CONFIG_SCHED_EDGE, pexpert BCM2837.h: __ARM_AMP__) refuses to be
-# built without -- to save UAO across a switch, and to tell user space the FPU has half precision. The Snapdragons'
-# cores have all of it (Cortex-A55 and A78: ARMv8.2-A, LSE, UAO, FP16); the A78s are what it is tuned for. A machine of
-# older cores (an ARMv8.0 QEMU CPU) sets XNU_CPU_FLAGS= empty.
-export XNU_CPU_FLAGS="${XNU_CPU_FLAGS--march=armv8.2-a -mtune=cortex-a78 -D__ARM_ARCH_8_2__=1}"
+case "$XNU_ARCH" in
+	arm64)
+		export XNU_CPU_FLAGS="${XNU_CPU_FLAGS--march=armv8.2-a -mtune=cortex-a78 -D__ARM_ARCH_8_2__=1}"
+		;;
+	x86_64)
+		export XNU_CPU_FLAGS="${XNU_CPU_FLAGS--march=x86-64}"
+		;;
+	*)
+		echo "env.sh: unsupported XNU_ARCH: $XNU_ARCH" >&2
+		return 1
+		;;
+esac
