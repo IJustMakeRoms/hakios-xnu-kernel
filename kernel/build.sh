@@ -208,8 +208,17 @@ WIFI_OBJECT=$XNUDEPS/build/ath11k/out/ath11k.o
 [ -f "$WIFI_OBJECT" ] || WIFI_OBJECT=
 # (make does not know the kernel depends on it: an ath11k.o newer than the linked kernel would not be in it, the old
 # driver linked again from the link's leftovers. Those go, and the kernel is linked anew with it.)
-OBJECT=mach.$(printf '%s' "$KERNEL_CONFIG" | tr '[:upper:]' '[:lower:]').$(printf '%s' "$MACHINE_CONFIG" | tr '[:upper:]' '[:lower:]') # (mach.development.bcm2837)
-LINKED=$XNU_SRC/BUILD/obj/${KERNEL_CONFIG}_${ARCH_CONFIG}_${MACHINE_CONFIG}/$OBJECT
+# XNU's x86_64 target has no board machine configuration; ARM64 targets do.
+if [ -n "${MACHINE_CONFIG:-}" ]; then
+	OBJECT=mach.$(printf '%s' "$KERNEL_CONFIG" | tr '[:upper:]' '[:lower:]').$(printf '%s' "$MACHINE_CONFIG" | tr '[:upper:]' '[:lower:]')
+	BUILD_CONFIG_DIR=${KERNEL_CONFIG}_${ARCH_CONFIG}_${MACHINE_CONFIG}
+	MACHINE_MAKE_ARGS=(MACHINE_CONFIGS="$MACHINE_CONFIG")
+else
+	OBJECT=mach.$(printf '%s' "$KERNEL_CONFIG" | tr '[:upper:]' '[:lower:]')
+	BUILD_CONFIG_DIR=${KERNEL_CONFIG}_${ARCH_CONFIG}
+	MACHINE_MAKE_ARGS=()
+fi
+LINKED=$XNU_SRC/BUILD/obj/$BUILD_CONFIG_DIR/$OBJECT
 if [ -n "$WIFI_OBJECT" ] && [ -e "$LINKED" ] && [ "$WIFI_OBJECT" -nt "$LINKED" ]; then
 	rm -rf "$LINKED"*
 fi
@@ -220,7 +229,7 @@ KERNEL_BUILD_DATE=${KERNEL_BUILD_DATE:-$(LC_ALL=C date -u)}
 export KERNEL_BUILD_DATE
 xnumake() {
 	HOST_CC="clang -include $XNUDEPS/hostinc/hostcompat.h -I$XNUDEPS/hostinc -Wno-unused-command-line-argument -Wno-error=implicit-function-declaration"
-	(cd "$XNU_SRC" && XNU_KERNEL_BUILD=1 make DEFAULT_TARGET=build HAKIOS_OBJECTS="$WIFI_OBJECT" SDKROOT=iphoneos ARCH_CONFIGS="$ARCH_CONFIG" MACHINE_CONFIGS="$MACHINE_CONFIG" \
+	(cd "$XNU_SRC" && XNU_KERNEL_BUILD=1 make DEFAULT_TARGET=build HAKIOS_OBJECTS="$WIFI_OBJECT" SDKROOT=${XNU_SDKROOT:-iphoneos} ARCH_CONFIGS="$ARCH_CONFIG" "${MACHINE_MAKE_ARGS[@]}" \
 		KERNEL_CONFIGS="$KERNEL_CONFIG" ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=$XNU_ARCH RC_DARWIN_KERNEL_VERSION=${UPSTREAM_TAG#xnu-} \
 		BUILD_WERROR="$BUILD_WERROR" BUILD_LTO="$BUILD_LTO" DO_CTFMERGE=0 BUILD_DSYM=0 PLUTIL=plutil \
 		HOST_CC="$HOST_CC" \
