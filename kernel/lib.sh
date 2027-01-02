@@ -18,19 +18,22 @@ REPO_DIR=$(cd "$KERNEL_DIR/.." && pwd)
 # A directory of the repository and the directory of the tree its files are, each "REPOSITORY:TREE". Everything in
 # it is the tree's but its README.md and its Kconfig, which are the repository's (tools/bootargs.py reads this list as well).
 OVERLAY_PLACES=(
-	"arch/arm64/kernel:osfmk/arm64"
+	# Architecture-specific overlays must never be copied into another XNU architecture.
+	# The x86-64 target currently has no PC-specific overlay; shared subsystems follow.
+	if [ "${XNU_ARCH:-arm64}" = arm64 ]; then
+		"arch/arm64/kernel:osfmk/arm64"
+		"arch/arm64/include/pexpert:pexpert/pexpert/arm64"
+		"arch/arm64/configs/xnu:config"
+	fi
 	"crypto:osfmk/minicrypto"
 	"fs/apfs:bsd/miscfs/apfs"
 	"fs/ramfs:bsd/miscfs/ramfs"
-	"arch/arm64/include/pexpert:pexpert/pexpert/arm64"
-	"arch/arm64/configs/xnu:config"
 	"security/amfi:libkern/amfi"
 	"drivers/board:bsd/dev/board"
 	"drivers/iokit:iokit/Kernel"
 	"include/board:bsd/sys/board"
 	"include/external:EXTERNAL_HEADERS"
 )
-
 # overlay_view DIR: every file of the overlay at its path in the kernel's tree, as a link to the repository's file
 # (DIR/bsd/dev/board/thermal.c, DIR/bsd/sys/board/input.h, ...): what the host's tests compile the kernel's files in,
 # with the same paths the kernel's build has
