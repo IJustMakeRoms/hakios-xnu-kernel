@@ -1,0 +1,11 @@
+# shellcheck shell=bash
+# build.config.x86_64 -- Intel PC / VirtualBox target. Kept separate from the ARM64 tablet build.
+. "$HAKIOS/build.config.common"
+
+export ARCH_CONFIG=${ARCH_CONFIG:-X86_64}
+export MACHINE_CONFIG=${MACHINE_CONFIG:-X86_64}
+export XNU_ARCH=${XNU_ARCH:-x86_64}
+
+# The ARM64 Kconfig fragments describe tablet and ARM emulator hardware; do not load them
+# into an Intel kernel build.
+export KCONFIG_FRAGMENTS=${KCONFIG_FRAGMENTS:-}
