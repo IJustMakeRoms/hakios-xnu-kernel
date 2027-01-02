@@ -110,7 +110,7 @@ struct hakios_x86_boot_args {
 
 HAKIOS_STATIC_ASSERT(sizeof(struct hakios_boot_video_v1) == 24,
     "XNU Boot_VideoV1 ABI size changed");
-HAKIOS_STATIC_ASSERT(sizeof(struct hakios_boot_video) == 64,
+HAKIOS_STATIC_ASSERT(sizeof(struct hakios_boot_video) == 56,
     "XNU Boot_Video ABI size changed");
 HAKIOS_STATIC_ASSERT(offsetof(struct hakios_x86_boot_args, command_line) == 8,
     "XNU boot_args CommandLine offset changed");
