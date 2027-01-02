@@ -237,6 +237,12 @@ mkdir -p "$XNU_SRC/BUILD/obj" && echo "$XNU_ARCH ${XNU_CPU_FLAGS:-}" > "$XNU_SRC
 
 # --- 3. the kernel's own static libraries, against this tree's headers -------------------------
 LIB=$SL/lib/kernel
+# Board-specific defines belong only to the ARM64 BCM2837 build. The x86-64 PC
+# target must not inherit tablet/Raspberry Pi board assumptions.
+BOARD_CPPFLAGS=()
+if [ "$XNU_ARCH" = arm64 ]; then
+	BOARD_CPPFLAGS=(-DARM64_BOARD_CONFIG_BCM2837)
+fi
 want="$XNU_SRC $XNU_ARCH ${XNU_CPU_FLAGS:-}"
 if [ ! -f $LIB/libfirehose_kernel.a ] || [ ! -f $LIB/libpthread_kext.a ] || [ "$(cat $LIB/.for 2>/dev/null)" != "$want" ]; then
 	rm -f $LIB/libfirehose_kernel.a $LIB/libpthread_kext.a $LIB/.for
@@ -250,7 +256,7 @@ if [ ! -f $LIB/libfirehose_kernel.a ] || [ ! -f $LIB/libpthread_kext.a ] || [ "$
 	XNU_KERNEL_BUILD=1 xnu-clang -arch $XNU_ARCH -c -Os -mkernel -nostdinc -fno-builtin \
 		-DKERNEL=1 -DKERNEL_PRIVATE=1 -DPRIVATE=1 -D__DARWIN_64_BIT_INO_T=1 \
 		-DDISPATCH_USE_DTRACE=0 -DOS_ATOMIC_CONFIG_MEMORY_ORDER_DEPENDENCY=1 \
-		-DOS_ATOMIC_CONFIG_STARVATION_FREE_ONLY=0 -DOS_FIREHOSE_SPI=1 -DARM64_BOARD_CONFIG_BCM2837 \
+		-DOS_ATOMIC_CONFIG_STARVATION_FREE_ONLY=0 -DOS_FIREHOSE_SPI=1 "${BOARD_CPPFLAGS[@]}" \
 		-Ilibdispatch -Ilibdispatch/src -Ilibdispatch/src/firehose \
 		-I$E/osfmk -I$E/bsd -I$E/libkern -I$E/pexpert -I$E/iokit -I$E/security \
 		-I$XNU_SRC/libkern/firehose -I$E/libkern/os -I$XNU_SRC/EXTERNAL_HEADERS -I$SL/include/kernel -I$BD/build/pthread/inc \
@@ -261,7 +267,7 @@ if [ ! -f $LIB/libfirehose_kernel.a ] || [ ! -f $LIB/libpthread_kext.a ] || [ "$
 	for f in kern_init kern_support kern_synch; do
 		XNU_KERNEL_BUILD=1 xnu-clang -arch $XNU_ARCH -c -Os -mkernel -nostdinc -fno-builtin -fno-common -Wno-int-conversion \
 			-DKERNEL=1 -DKERNEL_PRIVATE=1 -DPRIVATE=1 -D__PTHREAD_EXPOSE_INTERNALS__=1 -Dpthread_kern=pthread_kext_kern \
-			-Dcurrent_uthread=pthread_kext_current_uthread -D__DARWIN_64_BIT_INO_T=1 -DARM64_BOARD_CONFIG_BCM2837 \
+			-Dcurrent_uthread=pthread_kext_current_uthread -D__DARWIN_64_BIT_INO_T=1 "${BOARD_CPPFLAGS[@]}" \
 			-I$BD/build/pthread/inc -I$P -I$E/osfmk -I$E/bsd -I$E/libkern -I$E/pexpert -I$E/iokit -I$E/security \
 			-I$XNU_SRC/EXTERNAL_HEADERS -I$P/include -I$P/private -o build/pthread/pthread_$f.o $P/kern/$f.c
 	done
