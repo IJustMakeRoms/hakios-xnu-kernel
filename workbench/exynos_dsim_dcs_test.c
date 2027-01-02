@@ -175,8 +175,8 @@ static void fake_write32(void *context, uint32_t offset, uint32_t value)
 static void register_transport_adapter_encodes_only_supported_packet(void)
 {
     struct fake_dsim_registers regs = {
-        0u, EXYNOS_DSIM_FIFO_EMPTY_PH | EXYNOS_DSIM_FIFO_EMPTY_PL,
-        0u, 0u, 0u, 0u, 0u
+        .intsrc = 0u,
+        .fifoctrl = EXYNOS_DSIM_FIFO_EMPTY_PH | EXYNOS_DSIM_FIFO_EMPTY_PL
     };
     const struct exynos_dsim_io transport = {
         &regs, fake_read32, fake_write32
