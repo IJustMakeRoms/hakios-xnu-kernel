@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "../drivers/board/exynos_dsim_dcs.h"
+#include "../drivers/board/exynos_dsim_transport.h"
 
 struct fake_dsim {
     unsigned int calls;
@@ -125,11 +126,123 @@ static void invalid_payloads_and_transport_errors_are_reported(void)
     assert(fake.calls == 1u);
 }
 
+
+struct fake_dsim_registers {
+    uint32_t intsrc;
+    uint32_t fifoctrl;
+    uint32_t last_offset;
+    uint32_t last_value;
+    unsigned int writes;
+    unsigned int payload_writes;
+    uint32_t last_payload;
+    uint32_t command_config;
+    uint32_t offsets[64];
+    uint32_t values[64];
+};
+
+static uint32_t fake_read32(void *context, uint32_t offset)
+{
+    struct fake_dsim_registers *regs = context;
+
+    if (offset == EXYNOS_DSIM_INTSRC)
+        return regs->intsrc;
+    if (offset == EXYNOS_DSIM_FIFOCTRL)
+        return regs->fifoctrl;
+    if (offset == EXYNOS_DSIM_CMD_CONFIG)
+        return regs->command_config;
+    return 0u;
+}
+
+static void fake_write32(void *context, uint32_t offset, uint32_t value)
+{
+    struct fake_dsim_registers *regs = context;
+
+    regs->last_offset = offset;
+    regs->last_value = value;
+    if (regs->writes < 64u) {
+        regs->offsets[regs->writes] = offset;
+        regs->values[regs->writes] = value;
+    }
+    regs->writes++;
+    if (offset == EXYNOS_DSIM_CMD_CONFIG)
+        regs->command_config = value;
+    if (offset == EXYNOS_DSIM_PAYLOAD) {
+        regs->payload_writes++;
+        regs->last_payload = value;
+    }
+}
+
+static void register_transport_adapter_encodes_only_supported_packet(void)
+{
+    struct fake_dsim_registers regs = {
+        .intsrc = 0u,
+        .fifoctrl = EXYNOS_DSIM_FIFO_EMPTY_PH | EXYNOS_DSIM_FIFO_EMPTY_PL
+    };
+    const struct exynos_dsim_io transport = {
+        &regs, fake_read32, fake_write32
+    };
+    const struct exynos_dsim_dcs_io dcs = {
+        (void *)&transport, exynos_dsim_dcs_write_packet
+    };
+    struct exynos_display_readout_authority readout = ready_readout();
+    struct exynos_display_readout_snapshot snapshot = ready_snapshot();
+    const struct exynos_dsim_dcs_authority authority = {
+        true, true, &readout, &snapshot
+    };
+    const uint8_t short_with_parameter[] = { 0xB0u, 0x05u };
+    const uint8_t command_only[] = { 0x11u };
+    const uint8_t long_payload[] = { 0xB0u, 0x01u, 0x02u, 0x03u, 0x04u };
+    const uint8_t oversized[EXYNOS_DSIM_LONG_WRITE_MAX + 1u] = { 0u };
+
+    assert(exynos_dsim_dcs_write(&dcs, &authority,
+                                 short_with_parameter,
+                                 sizeof(short_with_parameter)) ==
+           EXYNOS_DSIM_DCS_OK);
+    assert(regs.writes == 3u);
+    assert(regs.offsets[0] == EXYNOS_DSIM_CMD_CONFIG);
+    assert((regs.values[0] & EXYNOS_DSIM_PACKET_GO_EN) != 0u);
+    assert(regs.offsets[1] == EXYNOS_DSIM_PKTHDR);
+    assert(regs.offsets[2] == EXYNOS_DSIM_CMD_CONFIG);
+    assert((regs.values[2] & EXYNOS_DSIM_PACKET_GO_EN) == 0u);
+    assert(regs.offsets[1] == EXYNOS_DSIM_PKTHDR);
+    assert(regs.values[1] == (((uint32_t)0x05u << 16) |
+                              ((uint32_t)0xB0u << 8) |
+                              EXYNOS_DSIM_DCS_SHORT_WRITE_PARAM));
+
+    assert(exynos_dsim_dcs_write(&dcs, &authority, command_only,
+                                 sizeof(command_only)) ==
+           EXYNOS_DSIM_DCS_OK);
+    assert(regs.offsets[4] == EXYNOS_DSIM_PKTHDR);
+    assert(regs.values[4] == (((uint32_t)0x11u << 8) |
+                               EXYNOS_DSIM_DCS_SHORT_WRITE));
+
+    assert(exynos_dsim_dcs_write(&dcs, &authority, long_payload,
+                                 sizeof(long_payload)) ==
+           EXYNOS_DSIM_DCS_OK);
+    assert(regs.payload_writes == 2u);
+    assert(regs.last_payload == 0x00000403u);
+    assert(regs.offsets[9] == EXYNOS_DSIM_PKTHDR);
+    assert(regs.values[9] == (((uint32_t)5u << 8) |
+                               EXYNOS_DSIM_DCS_LONG_WRITE));
+    assert(exynos_dsim_dcs_write(&dcs, &authority, oversized,
+                                 sizeof(oversized)) ==
+           EXYNOS_DSIM_DCS_WRITE_FAILED);
+
+    regs.intsrc = EXYNOS_DSIM_INT_BTA_TIMEOUT;
+    assert(exynos_dsim_dcs_write(&dcs, &authority,
+                                 short_with_parameter,
+                                 sizeof(short_with_parameter)) ==
+           EXYNOS_DSIM_DCS_WRITE_FAILED);
+    assert(regs.last_offset == EXYNOS_DSIM_CMD_CONFIG);
+    assert((regs.command_config & EXYNOS_DSIM_PACKET_GO_EN) == 0u);
+}
+
 int main(void)
 {
     packet_types_follow_payload_length();
     unsafe_or_unknown_link_state_blocks_writes();
     invalid_payloads_and_transport_errors_are_reported();
-    puts("SM-T510 DSIM DCS transport: 3 scenarios passed");
+    register_transport_adapter_encodes_only_supported_packet();
+    puts("SM-T510 DSIM DCS transport: 4 scenarios passed");
     return 0;
 }
