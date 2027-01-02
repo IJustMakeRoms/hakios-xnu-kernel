@@ -1,0 +1,13 @@
+# shellcheck shell=bash
+# x86-64 UEFI loader toolchain for Intel PCs and VirtualBox.
+# Kept separate from build.config.loader, which targets AArch64 phones.
+# The x86 loader must be a PE32+ EFI application.
+. "$HAKIOS/build.config.common"
+
+export LOADER_CC=${LOADER_CC:-clang}
+export LOADER_TARGET=${LOADER_TARGET:-x86_64-unknown-windows}
+export LOADER_LINK=${LOADER_LINK:-lld-link}
+# Keep the EFI application in low physical memory for compatibility with
+# the 32-bit physical-address fields in XNU's x86 boot_args ABI.
+export LOADER_BASE=${LOADER_BASE:-0x10000000}
+export LOADER_CFLAGS=${LOADER_CFLAGS:-}
